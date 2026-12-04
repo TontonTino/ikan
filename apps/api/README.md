@@ -1,5 +1,38 @@
 # apps/api — IKAN AI (backend FastAPI)
 
+## Dépendances
+
+Deux fichiers, deux rôles :
+
+| Fichier | Rôle | Modifié à la main ? |
+|---|---|---|
+| `requirements.in` | les dépendances **directes** de l'API, avec une borne basse et un commentaire | **oui**, c'est le seul |
+| `requirements.txt` | toutes les versions **figées** (`==`), dépendances indirectes comprises, pour Linux et Windows | **non**, il est généré |
+
+La CI, Render et le serveur EC2 installent `requirements.txt` : tous utilisent ainsi exactement les versions testées.
+Le test `tests/test_dependances_figees.py` refuse une version non figée, ou une dépendance de `requirements.in` absente de
+`requirements.txt`.
+
+Les commandes ci-dessous utilisent [uv](https://docs.astral.sh/uv/) (`pip install uv`), uniquement pour générer le fichier ;
+l'installation reste un simple `pip install -r requirements.txt`.
+
+```bash
+# Ajouter ou retirer une dépendance : modifier requirements.in, puis régénérer
+uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt
+
+# Mettre à jour UNE bibliothèque (les autres restent figées)
+uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt --upgrade-package fastapi
+
+# Tout mettre à jour (à faire dans une PR dédiée, suite de tests complète à l'appui)
+uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt --upgrade
+
+# Rechercher les vulnérabilités connues
+pip install pip-audit && pip-audit -r requirements.txt
+```
+
+`--universal` écrit les marqueurs de plateforme (ex. `uvloop ; sys_platform != 'win32'`) : le même fichier s'installe sur le
+serveur Linux et sur un poste Windows.
+
 ## Tests
 
 ```

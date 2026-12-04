@@ -1,0 +1,55 @@
+# Dépendances DIRECTES de l'API — seul fichier à modifier à la main.
+#
+# requirements.txt en est GÉNÉRÉ : toutes les versions y sont figées (dépendances indirectes comprises), pour que la CI,
+# Render et le serveur EC2 installent exactement les mêmes versions. Après toute modification ici, régénérer :
+#   uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt
+# (procédure complète et mise à jour d'une seule bibliothèque : apps/api/README.md, section « Dépendances »).
+
+# Web framework
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+
+# Database
+sqlalchemy>=2.0.0
+alembic>=1.13.0
+psycopg2-binary>=2.9.9
+psycopg[binary]>=3.1
+asyncpg>=0.29.0
+
+# Authentication & Security
+python-jose[cryptography]>=3.3.0
+passlib[argon2]>=1.7.4
+python-multipart>=0.0.9
+
+# Environment & Config
+python-dotenv>=1.0.0
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+
+# NLP & IA (Moteur sémantique ultra-léger < 80MB RAM)
+# Note: torch/transformers désactivés pour respecter la limite Render Free 512MB
+# torch>=2.0.0
+# transformers>=4.40.0
+# safetensors>=0.4.0
+# sentencepiece>=0.2.0
+pyyaml>=6.0
+langdetect>=1.0.9
+
+# Tasks
+apscheduler>=3.10.4
+
+# Facturation (Stripe)
+stripe>=11.0.0
+
+# Email
+fastapi-mail>=1.4.1
+
+# Validation
+email-validator>=2.1.0
+
+# Client HTTP : utilisé par l'application (appels au microservice de veille, services/veille_service.py) ET par les tests
+# (TestClient). Ce n'est donc pas une dépendance de test seulement.
+httpx>=0.27.0
+
+# Testing
+pytest>=8.0.0
