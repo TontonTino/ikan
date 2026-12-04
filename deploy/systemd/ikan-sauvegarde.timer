@@ -1,0 +1,12 @@
+# Deux sauvegardes par jour (RPO = 12 h). Heure du serveur = UTC = heure de Ouagadougou.
+# Persistent : une sauvegarde manquée (serveur éteint) est rattrapée au démarrage.
+[Unit]
+Description=IKAN AI - sauvegardes à 02:15 et 14:15
+
+[Timer]
+OnCalendar=*-*-* 02,14:15:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

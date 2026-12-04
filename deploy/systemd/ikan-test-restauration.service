@@ -1,0 +1,17 @@
+# Test de restauration chronométré sur une base jetable (scripts/ops/tester-restauration.sh). Déclenché par le timer mensuel.
+# Lancement à la main : sudo systemctl start ikan-test-restauration ; compte rendu : /var/backups/ikan/tests-restauration.log
+[Unit]
+Description=IKAN AI - test mensuel de restauration de la dernière sauvegarde
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ec2-user/ikan/scripts/ops/tester-restauration.sh
+TimeoutStartSec=1h
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/backups/ikan

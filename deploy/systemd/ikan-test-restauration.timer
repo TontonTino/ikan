@@ -1,0 +1,10 @@
+# Premier dimanche du mois à 04:30 (après la sauvegarde de 02:15). Persistent : rattrapé si le serveur était éteint.
+[Unit]
+Description=IKAN AI - test mensuel de restauration
+
+[Timer]
+OnCalendar=Sun *-*-01..07 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

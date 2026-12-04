@@ -1,0 +1,127 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  IKAN AI - stockage des sauvegardes hors du serveur (S3 chiffré, versionné, privé) et droits MINIMAUX du serveur EC2
+  pour y déposer ses sauvegardes. Aucune clé d'accès : le serveur utilise son rôle IAM d'instance.
+  Docs : docs/exploitation/sauvegardes.md
+
+# Références : AWS Well-Architected REL09 (sauvegarder les données, les protéger, les tester), SEC08 (chiffrement au repos),
+# SEC03-BP02 (moindre privilège) ; CIS AWS Foundations 2.1.x (S3 : blocage de l'accès public, chiffrement, TLS obligatoire).
+
+Parameters:
+  NomRoleInstance:
+    Type: String
+    Description: >-
+      Nom (pas l'ARN) du rôle IAM déjà attaché au serveur EC2, celui qui porte AmazonSSMManagedInstanceCore.
+      Console EC2 → instance → onglet Sécurité → Rôle IAM.
+  RetentionQuotidienneJours:
+    Type: Number
+    Default: 35
+    MinValue: 7
+    Description: Durée de conservation des sauvegardes quotidiennes (préfixe quotidien/).
+  RetentionMensuelleJours:
+    Type: Number
+    Default: 365
+    MinValue: 90
+    Description: Durée de conservation de la sauvegarde du 1er de chaque mois (préfixe mensuel/).
+  RetentionVersionsRemplaceesJours:
+    Type: Number
+    Default: 30
+    MinValue: 7
+    Description: Durée pendant laquelle une version écrasée ou supprimée reste récupérable.
+
+Resources:
+  BucketSauvegardes:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain          # supprimer la pile ne supprime JAMAIS les sauvegardes
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "ikan-sauvegardes-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+            BucketKeyEnabled: true
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      LifecycleConfiguration:
+        Rules:
+          - Id: quotidien
+            Status: Enabled
+            Prefix: quotidien/
+            ExpirationInDays: !Ref RetentionQuotidienneJours
+          - Id: mensuel
+            Status: Enabled
+            Prefix: mensuel/
+            ExpirationInDays: !Ref RetentionMensuelleJours
+          - Id: versions-remplacees-et-envois-interrompus
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: !Ref RetentionVersionsRemplaceesJours }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+            ExpiredObjectDeleteMarker: true
+      Tags:
+        - { Key: projet, Value: ikan-ai }
+        - { Key: role, Value: sauvegardes }
+
+  PolitiqueBucket:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketSauvegardes
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TLSObligatoire
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt BucketSauvegardes.Arn
+              - !Sub "${BucketSauvegardes.Arn}/*"
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+          - Sid: AucunePurgeDeVersionHorsCycleDeVie
+            # Personne, administrateur compris, ne peut effacer DÉFINITIVEMENT une sauvegarde : seul le cycle de vie le fait.
+            # Une suppression simple reste possible mais laisse une version récupérable pendant RetentionVersionsRemplaceesJours.
+            # Pour lever cette protection (rare, volontaire, tracé dans CloudTrail) : retirer ce bloc puis mettre la pile à jour.
+            Effect: Deny
+            Principal: "*"
+            Action: ["s3:DeleteObjectVersion"]
+            Resource: !Sub "${BucketSauvegardes.Arn}/*"
+
+  PolitiqueServeurSauvegardes:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: ikan-serveur-sauvegardes
+      Description: IKAN AI - le serveur dépose ses sauvegardes et relit les dernières pour le test de restauration. Aucune suppression.
+      Roles: [!Ref NomRoleInstance]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: Deposer
+            Effect: Allow
+            Action: ["s3:PutObject"]
+            Resource:
+              - !Sub "${BucketSauvegardes.Arn}/quotidien/*"
+              - !Sub "${BucketSauvegardes.Arn}/mensuel/*"
+          - Sid: RelirePourLeTestDeRestauration
+            Effect: Allow
+            Action: ["s3:GetObject"]
+            Resource: !Sub "${BucketSauvegardes.Arn}/*"
+          - Sid: Lister
+            Effect: Allow
+            Action: ["s3:ListBucket"]
+            Resource: !GetAtt BucketSauvegardes.Arn
+          - Sid: MetriquesExploitation
+            Effect: Allow
+            Action: ["cloudwatch:PutMetricData"]
+            Resource: "*"           # l'action n'accepte pas de ressource ; limitée à l'espace de noms ci-dessous
+            Condition: { StringEquals: { "cloudwatch:namespace": "IKAN/Exploitation" } }
+
+Outputs:
+  NomBucket:
+    Description: À reporter dans /etc/ikan/sauvegarde.env (IKAN_S3_BUCKET).
+    Value: !Ref BucketSauvegardes
+    Export: { Name: !Sub "${AWS::StackName}-NomBucket" }
