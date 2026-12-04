@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import func
 
 from app.agent import action_service, conversation_manager, queries
+from app.api.deps import MESSAGE_YAM_RESERVE
 from app.models.action_agent import ActionAgent
 from app.models.conversation import Conversation, ConversationTurn
 from app.models.enums import StatutActionAgent
@@ -135,12 +136,52 @@ def test_ask_organisation_id_dans_le_corps_est_ignore(client, orgs, fake_llm, mo
     assert_pas_de_fuite(fake_llm.everything_sent(), etranger.tag)
 
 
-@pytest.mark.parametrize("moi,autre", SENS)
-def test_admin_d_une_organisation_reste_cantonne_a_son_organisation(client, orgs, fake_llm, moi, autre):
+@pytest.mark.parametrize("moi", ["a", "b"])
+def test_admin_est_refuse_partout_sans_aucune_donnee_ni_appel_llm(client, orgs, fake_llm, whatsapp_sent, moi):
+    """RBAC fondateur : l'Admin ne voit JAMAIS les données clients, pas même via YAM.
+
+    L'API refuse déjà de lui délivrer un jeton d'agent (GET /auth/agent-token → 403), mais son jeton de session a
+    exactement le même format : il ne doit donc pas suffire à ouvrir YAM. Chaque route /agent/* répond 403, sans
+    appel au modèle, sans envoi WhatsApp, sans création ni modification d'action, et sans aucune donnée client.
+    """
     mon = getattr(orgs, moi)
-    r = client.post("/agent/ask", json={"question": QUESTIONS["alertes_critiques"]}, headers=token_for(mon.admin))
-    assert r.status_code == 200
-    assert_pas_de_fuite(r.text, _autre_tag(orgs, autre))
+    h = token_for(mon.admin)
+    reponses = [
+        client.post("/agent/ask", json={"question": QUESTIONS["alertes_critiques"]}, headers=h),
+        client.get("/agent/proactive-summary", headers=h),
+        client.get("/agent/actions", headers=h),
+        client.post(f"/agent/actions/{mon.actions[0].id}/valider", json={}, headers=h),
+        client.post(f"/agent/actions/{mon.actions[0].id}/rejeter", headers=h),
+        client.post("/agent/actions/brouillon", headers=h,
+                    json={"feedback_id": str(mon.fb_centre[0].id), "type_action": "ticket_interne"}),
+    ]
+    for r in reponses:
+        assert r.status_code == 403, (r.request.url, r.status_code)
+        assert r.json()["detail"] == MESSAGE_YAM_RESERVE
+        assert_pas_de_fuite(r.text, mon.tag)  # aucune donnée de SA propre organisation non plus
+    assert fake_llm.calls == []
+    assert whatsapp_sent == []
+
+
+def test_admin_refuse_ne_modifie_aucune_action(client, db, orgs, fake_llm):
+    action = orgs.a.actions[0]
+    h = token_for(orgs.a.admin)
+    client.post(f"/agent/actions/{action.id}/valider", json={}, headers=h)
+    client.post(f"/agent/actions/{action.id}/rejeter", headers=h)
+    nb_avant = db.query(ActionAgent).count()
+    client.post("/agent/actions/brouillon", headers=h,
+                json={"feedback_id": str(orgs.a.fb_centre[0].id), "type_action": "ticket_interne"})
+    db.expire_all()
+    assert db.get(ActionAgent, action.id).statut == StatutActionAgent.EN_ATTENTE
+    assert db.query(ActionAgent).count() == nb_avant
+
+
+@pytest.mark.parametrize("role_attr", ["cx", "am"])
+def test_les_roles_autorises_gardent_leur_acces(client, orgs, fake_llm, role_attr):
+    """Garde-fou de non-régression : fermer l'Admin ne doit rien retirer aux CX et Agency Managers."""
+    h = token_for(getattr(orgs.a, role_attr))
+    assert client.post("/agent/ask", json={"question": QUESTIONS["alertes_critiques"]}, headers=h).status_code == 200
+    assert client.get("/agent/actions", headers=h).status_code == 200
 
 
 def test_ask_sans_token_ou_token_invalide_est_refuse(client, orgs, fake_llm):

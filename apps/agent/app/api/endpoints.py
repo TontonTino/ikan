@@ -104,7 +104,7 @@ def proactive_summary(
 
     Périmètre déterminé UNIQUEMENT par le JWT : l'organisation de l'utilisateur
     et, pour un Agency Manager, son agence (jamais un paramètre de la requête).
-    Un CX Manager / Admin voit toutes les agences de SON organisation.
+    Un CX Manager voit toutes les agences de SON organisation (l'Admin n'a pas accès à YAM).
     """
     resultat = qa_service.generer_resume_proactif(
         db, current_user.organisation_id, agence_restreinte(current_user), jours

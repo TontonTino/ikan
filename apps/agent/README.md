@@ -98,13 +98,15 @@ uvicorn app.main:app --reload --port 8001
 
 | Méthode | Route | Auth | Description |
 |---|---|---|---|
-| POST | `/agent/ask` | Bearer JWT (CX/Agency Manager/Admin) | Q&A conversationnel |
+| POST | `/agent/ask` | Bearer JWT | Q&A conversationnel |
 | GET | `/agent/proactive-summary?jours=7` | Bearer JWT | Analyse proactive (`{insight, niveau, actions}`), limitée à l'organisation (et à l'agence pour un Agency Manager) |
 | POST | `/agent/actions/brouillon` | Bearer JWT | Génère un brouillon manuellement |
 | GET | `/agent/actions` | Bearer JWT | Liste des brouillons `EN_ATTENTE` |
 | POST | `/agent/actions/{id}/valider` | Bearer JWT | Valide + tente l'envoi WhatsApp en tâche de fond |
 | POST | `/agent/actions/{id}/rejeter` | Bearer JWT | Rejette un brouillon |
 | POST | `/webhook/analyse-complete` | `X-Webhook-Secret` | Appelé par le backend principal |
+
+Toutes les routes `/agent/*` sont réservées aux **CX Managers et Agency Managers** (mêmes rôles que `GET /auth/agent-token` côté API). L'Admin reçoit **403** partout, même avec un jeton de session valide : il ne voit jamais les données clients.
 
 Contrat `POST /agent/ask` :
 ```json
