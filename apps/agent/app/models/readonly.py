@@ -233,4 +233,5 @@ class MentionVeille(ReadOnlyBase):
     theme_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     date_analyse: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     empreinte: Mapped[str] = mapped_column(String(64), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # NULL autorisé par la migration 015 de l'API (le modèle de l'API dit NOT NULL, mais c'est la base qui fait foi).
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, server_default=func.now())
