@@ -63,9 +63,29 @@ class ScrapeAndIngestRequest(BaseModel):
     auto_ingest: bool = Field(False, description="Si True, ingère directement les mentions dans mentions_veille")
 
 
+# Longueurs lues sur les colonnes de mentions_veille : une valeur plus longue serait refusée par PostgreSQL au moment de l'écriture.
+LONGUEUR_PLATEFORME = MentionVeille.__table__.c.plateforme.type.length
+LONGUEUR_TYPE_CONTENU = MentionVeille.__table__.c.type_contenu.type.length
+
+
+class ItemVeilleEntrant(BaseModel):
+    """Item de veille reçu par POST /veille/ingest. Seuls les champs que l'ingestion traite comme du texte sont typés (ils sont
+    nettoyés avec .strip() / .lower() puis écrits en base) ; les autres champs (permalink, source_id, date…) passent tels quels
+    et restent validés par services/veille_service.py. Les deux noms acceptés pour chaque champ sont ceux de ingest_mentions."""
+
+    model_config = {"extra": "allow"}
+
+    text: str | None = Field(None, description="Texte de la mention")
+    raw_text: str | None = Field(None, description="Texte de la mention (autre nom accepté)")
+    plateforme: str | None = Field(None, max_length=LONGUEUR_PLATEFORME, description="Plateforme d'origine (défaut : facebook)")
+    platform: str | None = Field(None, max_length=LONGUEUR_PLATEFORME, description="Plateforme d'origine (autre nom accepté)")
+    type_contenu: str | None = Field(None, max_length=LONGUEUR_TYPE_CONTENU, description="publication, commentaire ou avis")
+    type: str | None = Field(None, max_length=LONGUEUR_TYPE_CONTENU, description="Type de contenu (autre nom accepté)")
+
+
 class IngestBatchRequest(BaseModel):
     agence_id: Optional[UUID] = Field(None, description="Agence à laquelle associer les mentions (optionnel)")
-    items: List[Dict[str, Any]] = Field(..., description="Liste des items de veille à ingérer")
+    items: List[ItemVeilleEntrant] = Field(..., description="Liste des items de veille à ingérer")
 
 
 @router.get("/status", tags=["Veille & Réseaux"])
@@ -187,15 +207,14 @@ async def scrape_facebook(
         # target_url = https://www.facebook.com/<page_id> (FeedbackItem du collecteur).
         urls_cibles = {f"https://www.facebook.com/{page.get('page_id')}" for page in cibles}
         items = [item for item in items if str(item.get("target_url") or "").rstrip("/") in urls_cibles]
-        try:
-            ingestion_summary = ingest_mentions(
-                items=items,
-                organisation_id=current_user.organisation_id,
-                agence_id=payload.agence_id,
-                db=db,
-            )
-        except Exception as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        # Aucune interception ici : une erreur à l'ingestion n'est pas une erreur du client. Elle remonte au gestionnaire global
+        # (500, message générique, journal masqué) au lieu de renvoyer son texte en 400.
+        ingestion_summary = ingest_mentions(
+            items=items,
+            organisation_id=current_user.organisation_id,
+            agence_id=payload.agence_id,
+            db=db,
+        )
 
     return {
         "status": "success",
@@ -219,16 +238,14 @@ def ingest_batch(
     if payload.agence_id is not None:
         verifier_acces_agence(db, current_user, payload.agence_id)
 
-    try:
-        summary = ingest_mentions(
-            items=payload.items,
-            organisation_id=current_user.organisation_id,
-            agence_id=payload.agence_id,
-            db=db,
-        )
-        return {"status": "success", "summary": summary}
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    # Un item mal formé est déjà refusé en 422 par ItemVeilleEntrant ; toute autre erreur remonte au gestionnaire global (500).
+    summary = ingest_mentions(
+        items=[item.model_dump(exclude_unset=True) for item in payload.items],
+        organisation_id=current_user.organisation_id,
+        agence_id=payload.agence_id,
+        db=db,
+    )
+    return {"status": "success", "summary": summary}
 
 
 # ── Consultation des mentions ───────────────────────────────────────────────

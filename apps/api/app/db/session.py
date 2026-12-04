@@ -2,12 +2,11 @@
 Configuration de la session SQLAlchemy et connexion à PostgreSQL.
 """
 import logging
+from collections.abc import Iterator
 from urllib.parse import urlparse
 
 from sqlalchemy import create_engine
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import sessionmaker, DeclarativeBase
-from fastapi import HTTPException, status
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
@@ -58,31 +57,27 @@ class Base(DeclarativeBase):
     pass
 
 
-def get_db():
+def get_db() -> Iterator[Session]:
     """
-    Dépendance FastAPI : fournit une session de base de données sécurisée.
+    Dépendance FastAPI : fournit une session de base de données, toujours fermée en fin de requête.
 
-    Ne capture que les vraies erreurs SQLAlchemy/PostgreSQL (connexion, transaction).
-    Toute autre exception (ex: RequestValidationError levée par FastAPI quand un
-    payload Pydantic est invalide) doit remonter telle quelle : FastAPI ferme les
-    dépendances génératrices en renvoyant l'exception d'origine dans ce générateur
-    (via .throw() au point du yield), donc un `except Exception` ici masquerait à
-    tort une erreur 422 de validation derrière un faux 500 "Erreur de connexion
-    PostgreSQL".
+    N'intercepte AUCUNE exception. Une erreur SQLAlchemy (connexion perdue, contrainte violée…) remonte au gestionnaire global
+    (app/main.py), qui répond 500 avec un message générique et journalise un message masqué. Ne pas la convertir ici en
+    HTTPException : le texte d'une erreur SQLAlchemy contient la requête ET ses paramètres (téléphone, e-mail, texte d'un avis),
+    qui finiraient dans la réponse et dans le journal. Les autres exceptions (HTTPException, RequestValidationError) remontent
+    elles aussi telles quelles : FastAPI les renvoie dans ce générateur au point du `yield`.
     """
     db = SessionLocal()
     try:
         yield db
-    except HTTPException:
-        raise
-    except SQLAlchemyError as e:
-        logger.error(f"[DB CONNECTION ERROR] {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erreur de connexion PostgreSQL: {str(e)}",
-        )
     finally:
-        try:
-            db.close()
-        except Exception:
-            pass
+        _fermer(db)
+
+
+def _fermer(db: Session) -> None:
+    """Ferme la session (annule toute transaction non validée). Un échec de fermeture est journalisé mais ne remplace jamais
+    l'erreur d'origine de la requête : on n'en garde que le type, son message pouvant lui aussi contenir des paramètres."""
+    try:
+        db.close()
+    except Exception as exc:  # noqa: BLE001 — journalisé ; relancer ici masquerait l'exception d'origine en cours de propagation
+        logger.warning("Fermeture de la session de base de données impossible : %s", type(exc).__name__)

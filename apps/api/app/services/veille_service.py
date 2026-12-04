@@ -36,29 +36,42 @@ def _get_headers() -> Dict[str, str]:
     return headers
 
 
+DELAI_VERIFICATION_SECONDES = 4.0
+MESSAGE_SERVICE_INJOIGNABLE = "Le service de veille est injoignable."
+MESSAGE_SERVICE_EN_ERREUR = "Le service de veille a répondu en erreur."
+MESSAGE_SERVICE_NON_RECONNU = (
+    "Réponse reçue, mais ce n'est pas le microservice de veille "
+    "(identité absente ou différente — un autre service répond peut-être sur ce port)"
+)
+
+
 async def check_veille_service() -> Dict[str, Any]:
     """Vérifie si le microservice de veille est actif et joignable — et que c'est bien LUI."""
     if not settings.VEILLE_SERVICE_URL:
         return {"status": "disabled", "message": "VEILLE_SERVICE_URL non configuré"}
 
+    # Les réponses ne contiennent que des messages fixes : ni adresse interne du service, ni texte d'erreur réseau, ni corps
+    # brut d'une réponse tierce. Le détail reste dans le journal du serveur.
     url = f"{settings.VEILLE_SERVICE_URL.rstrip('/')}/health"
     try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=DELAI_VERIFICATION_SECONDES) as client:
             res = await client.get(url)
-            if res.status_code != 200:
-                return {"status": "error", "code": res.status_code, "detail": res.text}
-            data = res.json()
-            if data.get("service") != VEILLE_SERVICE_IDENTITY:
-                return {
-                    "status": "error",
-                    "detail": "Réponse HTTP 200 reçue, mais ce n'est pas le microservice de veille "
-                              "(identité absente ou différente — un autre service répond peut-être sur ce port)",
-                    "details": data,
-                }
-            return {"status": "online", "details": data}
-    except Exception as e:
-        logger.warning(f"Microservice de veille injoignable sur {url}: {e}")
-        return {"status": "offline", "error": str(e)}
+    except httpx.HTTPError as exc:
+        logger.warning("Microservice de veille injoignable sur %s : %s (%s)", url, type(exc).__name__, exc)
+        return {"status": "offline", "error": MESSAGE_SERVICE_INJOIGNABLE}
+
+    if res.status_code != 200:
+        logger.warning("Microservice de veille en erreur sur %s : HTTP %s", url, res.status_code)
+        return {"status": "error", "code": res.status_code, "detail": MESSAGE_SERVICE_EN_ERREUR}
+    try:
+        data = res.json()
+    except ValueError:
+        logger.warning("Microservice de veille : réponse non JSON sur %s", url)
+        return {"status": "error", "detail": MESSAGE_SERVICE_NON_RECONNU}
+    if not isinstance(data, dict) or data.get("service") != VEILLE_SERVICE_IDENTITY:
+        logger.warning("Un service qui n'est pas le microservice de veille répond sur %s", url)
+        return {"status": "error", "detail": MESSAGE_SERVICE_NON_RECONNU}
+    return {"status": "online", "details": data}
 
 
 class VeilleServiceError(Exception):
