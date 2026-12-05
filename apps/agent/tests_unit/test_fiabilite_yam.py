@@ -146,6 +146,30 @@ def test_un_nombre_absent_des_donnees_est_detecte():
         "24" in verification.nombres_non_justifies("Affecter 2 agents pendant 24 h.", autorises)
 
 
+def test_un_identifiant_uuid_n_autorise_aucun_chiffre():
+    """Les UUID (agence_id, feedback_id…) transmis au modèle ne sont pas des données chiffrées.
+
+    Avant correction, leurs suites de chiffres étaient collectées comme « nombres autorisés » : ici « 47 », « 91 » et
+    « 2026 » auraient laissé passer un chiffre inventé. Avec des dizaines d'identifiants par réponse, le garde-fou
+    anti-hallucination en était largement affaibli, et le test de classement échouait au hasard (1 fois sur 5).
+    """
+    source = {
+        "agence_id": "3f47a2c1-91bd-4e2a-8c05-2026ab000047",
+        "feedbacks": [{"id": "A1B2C3D4-0091-4A5B-9C8D-112233445566", "note": 2}],
+    }
+    autorises = verification.nombres_autorises(source)
+    assert verification.nombres_non_justifies("Nord a perdu 47 clients et 91 points en 2026.", autorises) == [
+        "47", "91", "2026"
+    ]
+    assert verification.nombres_non_justifies("1 avis noté 2.", autorises) == []  # vraies données : taille de liste, note
+
+
+def test_un_uuid_recopie_dans_la_reponse_n_est_pas_un_chiffre_invente():
+    autorises = verification.nombres_autorises({"agence_id": "3f47a2c1-91bd-4e2a-8c05-2026ab000047", "total": 5})
+    reponse = "Agence 3f47a2c1-91bd-4e2a-8c05-2026ab000047 : 5 avis."
+    assert verification.nombres_non_justifies(reponse, autorises) == []
+
+
 def test_numeros_de_liste_dates_et_pourcentage_equivalent_ne_sont_pas_des_faux_positifs():
     autorises = verification.nombres_autorises({"sentiment": 0.55, "date": "2026-10-03"})
     reponse = "1. Premier point\n2. Second point\nSentiment de 55 % relevé le 2026-10-03."

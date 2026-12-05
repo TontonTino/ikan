@@ -6,6 +6,7 @@ code, champ `calculs_verifies`). Cette vérification ne juge pas la justesse d'u
 détecte seulement un nombre ABSENT de la source (statistique, durée, effectif, délai inventés).
 
 Elle est volontairement prudente côté faux positifs :
+  - les identifiants UUID ne comptent ni dans la source ni dans la réponse : ce ne sont pas des données ;
   - les numéros de liste (« 1. », « 2) »), les dates ISO et les nombres de structure du texte (« Top 3 »,
     « les 3 premières », « rang 2 », « 2e ») ne comptent pas : ils ne portent aucune affirmation sur les données ;
   - une valeur 0-1 de la source (ex. sentiment 0,55) autorise aussi sa forme en pourcentage (55) ;
@@ -22,6 +23,9 @@ _NUMERO_LISTE_RE = re.compile(r"(?m)^\s*(?:[-*•]\s*)?\d{1,2}[.)]\s+")
 _DATE_ISO_RE = re.compile(
     r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?"
 )
+# Identifiants techniques (agence_id, feedback_id…) : leurs chiffres ne sont pas des données. Sans ce filtre, chaque
+# UUID transmis au modèle « autorisait » une dizaine de nombres pris au hasard et affaiblissait la vérification.
+_UUID_RE = re.compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 
 
 # Nombres qui ne font que structurer la phrase (jamais une donnée). Volontairement étroit : « 3 agences » ou
@@ -65,6 +69,7 @@ def _collecter(valeur: Any, autorises: set[str]) -> None:
             autorises.add(_normaliser(repr(round(valeur * 100))))
         return
     if isinstance(valeur, str):
+        valeur = _UUID_RE.sub(" ", valeur)
         # Une date ISO autorise ses composantes (année, mois, jour, heure, minute : « le 10 octobre 2026 »)
         # mais pas ses fractions de seconde ni son fuseau, qui n'ont aucun sens à citer.
         for date in _DATE_ISO_RE.findall(valeur):
@@ -93,7 +98,7 @@ def nombres_autorises(*sources: Any) -> set[str]:
 
 def nombres_non_justifies(reponse: str, autorises: set[str]) -> list[str]:
     """Nombres de la réponse absents de la source, dans l'ordre d'apparition (forme brute)."""
-    sans_dates = _STRUCTURE_RE.sub(" ", _DATE_ISO_RE.sub(" ", reponse))
+    sans_dates = _STRUCTURE_RE.sub(" ", _DATE_ISO_RE.sub(" ", _UUID_RE.sub(" ", reponse)))
     return [
         brut
         for normalise, brut in nombres_de(sans_dates, ignorer_numeros_de_liste=True).items()
