@@ -21,7 +21,8 @@ describe('thèmes (lot 4) : un seul libellé par clé, partout', () => {
   it('l’API (statistiques) et YAM affichent le même texte que le dashboard', () => {
     const api = dictPython(lire('../../../api/app/api/v1/endpoints/dashboard_statistics_shared.py'), 'THEME_LABELS_MAP');
     expect(api).toEqual(THEME_LABELS);
-    const yam = dictPython(lire('../../../agent/app/agent/qa_service.py'), '_THEME_LABELS_VEILLE');
+    const yam = dictPython(lire('../../../agent/app/agent/qa_service/veille.py'), '_THEME_LABELS_VEILLE');
+    expect(Object.keys(yam).length).toBeGreaterThan(0); // sinon la boucle ci-dessous ne vérifierait rien
     for (const [cle, libelle] of Object.entries(yam)) expect(libelle, cle).toBe(THEME_LABELS[cle]);
   });
 
