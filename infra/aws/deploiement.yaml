@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  IKAN AI - identité IAM de GitHub Actions pour le déploiement. Droits MINIMAUX : lancer le document AWS-RunShellScript sur
+  LE serveur de production via SSM, et lire le résultat. Rien d'autre (pas de console, pas d'EC2, pas de S3, pas d'IAM).
+  La clé d'accès n'est PAS créée ici (elle apparaîtrait dans CloudFormation) : voir docs/deploiement-ec2.md, étape 2.
+
+# Références : AWS Well-Architected SEC02-BP02 (identifiants temporaires ou à rotation), SEC03-BP02 (moindre privilège) ;
+# CIS AWS Foundations 1.12 à 1.16 (pas de clé inutilisée, rotation à 90 jours, droits par groupe ou par politique gérée).
+
+Parameters:
+  IdentifiantInstance:
+    Type: AWS::EC2::Instance::Id
+    Description: Identifiant du serveur de production (i-0…), le même que le secret GitHub EC2_INSTANCE_ID.
+
+Resources:
+  PolitiqueDeploiement:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: ikan-github-deploiement
+      Description: IKAN AI - GitHub Actions lance le script de déploiement sur le serveur de production via SSM, et rien d'autre.
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: LancerLeDeploiementSurLeServeur
+            Effect: Allow
+            Action: ssm:SendCommand
+            Resource:
+              - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${IdentifiantInstance}"
+              - !Sub "arn:aws:ssm:${AWS::Region}::document/AWS-RunShellScript"
+          - Sid: LireLeCompteRendu
+            Effect: Allow
+            Action: ssm:GetCommandInvocation
+            Resource: "*"           # cette action n'accepte pas de restriction par ressource (documentation IAM de SSM)
+
+  UtilisateurDeploiement:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: github-deploiement
+      ManagedPolicyArns: [!Ref PolitiqueDeploiement]
+      Tags:
+        - { Key: projet, Value: ikan-ai }
+        - { Key: usage, Value: "GitHub Actions - workflow Déployer - rotation de la clé tous les 90 jours" }
+
+Outputs:
+  Utilisateur:
+    Description: Créer sa clé d'accès dans la console IAM, la coller dans les secrets GitHub de l'environnement production.
+    Value: !Ref UtilisateurDeploiement

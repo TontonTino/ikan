@@ -71,3 +71,7 @@ apps/veille/debug/
 apps/veille/data/
 apps/veille/*.json
 dist-demo/
+
+# Version déployée, écrite sur le serveur par scripts/deployer-ec2.sh
+.ikan-version.json
+.ikan-version.json.nouveau

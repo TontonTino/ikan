@@ -20,6 +20,7 @@ try {
   process.exit(1);
 }
 import { enveloppe } from './serveur/reponses.mjs';
+import { avecSante } from './serveur/sante.mjs';
 
 // L'entrée d'Astro démarre normalement son propre serveur à l'import : on le désactive pour récupérer seulement `handler`.
 process.env.ASTRO_NODE_AUTOSTART = 'disabled';
@@ -29,7 +30,8 @@ const port = process.env.PORT ? Number(process.env.PORT) : 4321;
 const hote = process.env.HOST || '0.0.0.0';
 const entetes = enTetesSecurite(apiUrl, true);
 
-const serveur = createServer(enveloppe(handler, { entetes }));
+// GET /health (état + commit déployé) est servi avant Astro, avec les mêmes en-têtes de sécurité.
+const serveur = createServer(enveloppe(avecSante(handler), { entetes }));
 serveur.listen(port, hote, () => console.log(`[client] serveur démarré sur http://${hote}:${port} (compression et cache activés)`));
 
 // Render arrête l'ancienne instance avec SIGTERM au déploiement : on laisse finir les requêtes en cours.
