@@ -34,10 +34,12 @@ ikanai/
 │   ├── client/       # 📱 Formulaire Client QR Mobile (Astro 5 + Node Adapter, <200KB)
 │   ├── dashboard/    # 🖥️ Back-Office Web Management (React 18 + Vite, Recharts, Leaflet)
 │   ├── agent/        # 🤖 Agent IA Conversationnel (FastAPI, Q&A managers, alertes automatiques)
-│   └── veille/       # 🌐 Microservice de Veille & Scraping Réseaux Sociaux (Playwright / FastAPI)
-├── docs/             # 📋 État des lieux et décisions de la refonte (docs/etat-des-lieux.md)
-├── DEPLOYMENT.md     # 📖 Guide de déploiement Cloudflare / Tunnels
-└── RENDER_DEPLOYMENT_TUTORIAL.md # 🚀 Tutoriel pas-à-pas de déploiement Cloud Render
+│   └── veille/       # 🌐 Microservice de Veille réseaux sociaux (FastAPI, API Graph de Meta)
+├── deploy/           # 🧱 Modèles de configuration de production, sans secret (systemd, nginx)
+├── infra/aws/        # ☁️ Infrastructure AWS décrite en code (CloudFormation : sauvegardes, surveillance, déploiement)
+├── scripts/          # 🔧 Déploiement EC2, sauvegardes, restauration, sonde de santé, démo publique
+├── docs/             # 📋 Décisions, déploiement EC2, démo publique, exploitation (docs/exploitation/RUNBOOK.md)
+└── DEPLOYMENT.md     # 📖 Tunnels publics pour tester les QR codes en développement
 ```
 
 ---
@@ -62,12 +64,15 @@ ikanai/
 ### 🤖 Agent IA Conversationnel (`apps/agent`)
 - **FastAPI** — Assistant contextuel branché sur PostgreSQL, Q&A managers, propositions de plans d'action.
 
-### 🌐 Veille & Scraping Réseaux Sociaux (`apps/veille`)
-- **Playwright & FastAPI** — Extraction résiliente de posts, avis et commentaires publics (Facebook/Avis) pour l'e-réputation.
+### 🌐 Veille Réseaux Sociaux (`apps/veille`)
+- **FastAPI + API Graph de Meta** — l'entreprise connecte sa Page Facebook (OAuth) ; publications et commentaires sont collectés
+  par l'API officielle (pas de scraping), les jetons de Page sont chiffrés (Fernet) et l'analyse alimente la page Veille du CX Manager.
 
 ---
 
 ## 👥 Rôles & Matrice des Droits (RBAC)
+
+Trois rôles connectés, plus le client anonyme :
 
 | Rôle | Périmètre & Accès |
 |---|---|
@@ -105,9 +110,20 @@ npm run dev
 
 ---
 
-## 🚀 Déploiement Cloud (Production Render)
+## 🚀 Production (AWS)
 
-Suivez le guide détaillé [`RENDER_DEPLOYMENT_TUTORIAL.md`](RENDER_DEPLOYMENT_TUTORIAL.md) pour déployer PostgreSQL, le Backend API, le Dashboard et le Client Astro sur [Render.com](https://render.com).
+| | |
+|---|---|
+| Hébergement | un serveur **AWS EC2** (Amazon Linux 2023) : services systemd `ikan-api`, `ikan-agent`, `ikan-veille`, `ikan-client`, dashboard statique servi par nginx |
+| Adresses | `https://app.ikanai.bf` (production), `https://demo.ikanai.bf` (démo publique, base séparée : [`docs/demo-publique.md`](docs/demo-publique.md)) |
+| Base de données | PostgreSQL managé (Supabase, projet de production) |
+| Déploiement | automatique après fusion sur `main` et tests verts : GitHub Actions → AWS SSM → [`scripts/deployer-ec2.sh`](scripts/deployer-ec2.sh) ([`docs/deploiement-ec2.md`](docs/deploiement-ec2.md)) |
+| Version en ligne | `GET /health` de chaque service et `https://app.ikanai.bf/version.json` affichent le commit déployé |
+| Exploitation | [`docs/exploitation/RUNBOOK.md`](docs/exploitation/RUNBOOK.md) : déployer, revenir en arrière, restaurer, certificats, incidents, secrets |
+| Sauvegardes, surveillance | [`docs/exploitation/sauvegardes.md`](docs/exploitation/sauvegardes.md), [`docs/exploitation/surveillance.md`](docs/exploitation/surveillance.md) |
+
+Règles : aucun secret dans le dépôt (les noms sont dans `apps/*/.env.example`, les valeurs dans `/etc/ikan/` et le coffre de
+l'équipe) ; jamais de push direct sur `main` ([`docs/exploitation/protection-main.md`](docs/exploitation/protection-main.md)).
 
 ---
 

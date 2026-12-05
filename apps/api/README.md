@@ -123,7 +123,7 @@ Le démarrage de l'API **ne modifie jamais la structure de la base** (aucun `ALT
 environnement). Le schéma ne vient que d'Alembic, toujours lancé **avant** l'API :
 
 ```bash
-alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT   # commande de démarrage Render (render.yaml)
+alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT   # équivalent manuel ; en production, migrations par scripts/deployer-ec2.sh
 ```
 
 Le `&&` empêche l'API de démarrer si la migration échoue : Render garde alors l'ancienne version en ligne. En local, lancez
@@ -133,7 +133,7 @@ et idempotente (`IF NOT EXISTS`), avec `SET LOCAL lock_timeout = '5s'` quand ell
 ## Variables d'environnement liées au schéma de la base
 
 - `APP_ENV` (`development` par défaut ; déjà utilisée pour `COOKIE_SECURE` dans `auth.py`,
-  réglée à `production` sur Render — voir `render.yaml`) contrôle aussi si `app/db/session.py` refuse de démarrer lorsque `DATABASE_URL`
+  réglée à `production` sur le serveur de production — voir `/etc/ikan/api.env` et `deploy/systemd/ikan-api.service`) contrôle aussi si `app/db/session.py` refuse de démarrer lorsque `DATABASE_URL`
   pointe vers un hôte Supabase connu (`*.supabase.co` ou `*.pooler.supabase.com`) alors que
   `APP_ENV != "development"` — ces hôtes sont une base de développement partagée, jamais
   la production.
