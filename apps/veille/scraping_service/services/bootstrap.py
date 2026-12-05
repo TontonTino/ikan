@@ -42,8 +42,8 @@ async def bootstrap_default_page(
     except VeilleError as exc:
         logger.warning("Amorçage de la Page %s impossible : Meta a refusé la lecture (%s).", page_id, exc.error_code)
         return None
-    except Exception:
-        logger.warning("Amorçage de la Page %s impossible : erreur inattendue.", page_id)
+    except Exception as exc:
+        logger.warning("Amorçage de la Page %s impossible : erreur inattendue (%s: %s).", page_id, type(exc).__name__, exc)
         return None
     finally:
         await graph.aclose()
