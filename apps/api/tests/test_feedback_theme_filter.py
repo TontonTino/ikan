@@ -4,9 +4,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_feedback_viewer_user, get_db
 from app.api.v1.endpoints import feedbacks
@@ -24,10 +22,11 @@ from app.models.reponse_client import ReponseClient
 from app.models.recommandation import Recommandation
 from app.models.suggestion import Suggestion
 from app.models.utilisateur import Utilisateur
+from tests.base_de_test import creer_moteur_de_test
 
 
 def test_theme_filtre_avant_pagination_et_catalogue_complet_par_organisation():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(engine, tables=[
         Organisation.__table__, Agence.__table__, Utilisateur.__table__, QRCode.__table__,
         Categorie.__table__, Feedback.__table__, AnalyseIA.__table__, Recommandation.__table__,

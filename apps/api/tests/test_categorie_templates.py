@@ -10,9 +10,7 @@ from datetime import datetime, timedelta, timezone
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-categorie-templates-0123456789")
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base
 from app.models.agence import Agence
@@ -30,6 +28,7 @@ from app.services.categorie_templates import (
     resoudre_conflit_rattrapage,
 )
 import app.services.categorie_templates as categorie_templates
+from tests.base_de_test import creer_moteur_de_test
 
 
 NOW = datetime.now(timezone.utc)
@@ -129,7 +128,7 @@ def test_resoudre_conflit_aucune_active_la_plus_ancienne_gagne():
 
 @pytest.fixture()
 def db_session():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(engine, tables=[Plan.__table__, Organisation.__table__, Agence.__table__, Categorie.__table__])
     Session = sessionmaker(bind=engine)
     db = Session()

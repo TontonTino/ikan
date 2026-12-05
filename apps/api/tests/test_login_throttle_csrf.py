@@ -14,9 +14,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-login-throttle-01234567
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api import webhooks_stripe
 from app.api.v1.endpoints import auth, feedbacks, qr_codes
@@ -29,9 +27,8 @@ from app.core.security import create_access_token, get_password_hash
 from app.db.session import Base, get_db
 from app.models.enums import UserRole
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 MDP = "Motdepasse-123"
 ORIGINE_OK = "https://dashboard.exemple.org"
@@ -53,8 +50,8 @@ def ctx(monkeypatch):
     monkeypatch.setattr(limiteur, "_horloge", horloge)
     monkeypatch.setattr(settings, "ALLOWED_ORIGINS", f"{ORIGINE_OK},https://client.exemple.org")
     monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 1)   # l'adresse du client = dernière entrée de X-Forwarded-For
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)  # jamais la vraie base
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -79,8 +76,6 @@ def ctx(monkeypatch):
     installer_erreurs_validation(app)
 
     db = Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0))
-    db.flush()
     org = Organisation(id=uuid.uuid4(), nom="Org", active=True)
     db.add(org)
     db.flush()

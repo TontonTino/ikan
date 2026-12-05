@@ -19,7 +19,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.api.v1.endpoints import alertes
@@ -36,6 +35,7 @@ from app.models.utilisateur import Utilisateur
 from app.services import alertes_episodes as ep
 from app.services import journal_audit as journal
 from app.services.alertes_episodes import EpisodeOuvert, EtatAgence
+from tests.base_de_test import creer_moteur_de_test
 
 UTC = timezone.utc
 T = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
@@ -141,7 +141,7 @@ def test_interrupteur_valeurs(monkeypatch):
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

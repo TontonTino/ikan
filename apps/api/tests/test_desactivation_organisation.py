@@ -16,9 +16,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-desactivation-org-01234
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import event, select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import agences, auth, feedbacks, organisations, qr_codes, utilisateurs
 from app.core.erreurs_validation import installer_erreurs_validation
@@ -29,12 +28,11 @@ from app.models.categorie import Categorie
 from app.models.enums import UserRole
 from app.models.feedback import Feedback
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
 from app.services import administrateurs
 from app.services.administrateurs import MESSAGE_AUTO_PROTECTION, MESSAGE_DERNIER_ADMIN
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, activer_cles_etrangeres, est_moteur_jetable
 
 MDP = "Motdepasse-123"
 MESSAGE_PUBLIC = "Ce service est momentanément indisponible."
@@ -43,12 +41,10 @@ MESSAGE_PUBLIC = "Ce service est momentanément indisponible."
 @pytest.fixture()
 def ctx(monkeypatch):
     monkeypatch.setattr(feedbacks, "analyser_feedback", lambda feedback_id, db: None)
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"                  # jamais la vraie base
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)                                 # jamais la vraie base
 
-    @event.listens_for(moteur, "connect")
-    def _cles_etrangeres(connexion, _):
-        connexion.execute("PRAGMA foreign_keys=ON")
+    activer_cles_etrangeres(moteur)  # SQLite : désactivées par défaut ; PostgreSQL : toujours actives
 
     for table in Base.metadata.sorted_tables:
         try:
@@ -72,7 +68,6 @@ def ctx(monkeypatch):
     installer_erreurs_validation(app)
 
     db = Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0)); db.flush()
     noms = {"p": "Plateforme", "q": "Seconde plateforme", "a": "Orange Secret A", "b": "Banque Secrete B"}
     orgs = {k: Organisation(id=uuid.uuid4(), nom=n, active=True) for k, n in noms.items()}
     db.add_all(orgs.values()); db.flush()

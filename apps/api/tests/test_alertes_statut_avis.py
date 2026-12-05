@@ -14,9 +14,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-alertes-statut-avis-012
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.api.v1.endpoints import alertes
@@ -29,13 +27,14 @@ from app.models.feedback import Feedback
 from app.models.organisation import Organisation
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
+from tests.base_de_test import creer_moteur_de_test
 
 CHAMPS_EXISTANTS = {"feedback_id", "agence_id", "agence_nom", "note", "categorie_nom", "raison", "commentaire", "date_soumission"}
 
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

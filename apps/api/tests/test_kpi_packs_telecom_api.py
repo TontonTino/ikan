@@ -13,9 +13,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-kpi-packs-telecom-api-0
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import kpis
@@ -33,6 +31,7 @@ from app.models.organisation import Organisation
 from app.models.plan import Plan
 from app.models.qr_code import QRCode
 from app.services.kpi.packs import COMMUNS
+from tests.base_de_test import creer_moteur_de_test
 
 TEL_CODES = ("TEL_PART_HORS_PERIMETRE", "TEL_RECURRENCE_AGENCE", "TEL_RECURRENCE_HORS_PERIMETRE",
              "TEL_RECLAMATIONS_RESEAU", "TEL_RECLAMATIONS_RECHARGE_FORFAIT", "TEL_RECLAMATIONS_FACTURATION")
@@ -43,7 +42,7 @@ BANKING = ("NPS",) + BANKING_SANS_NPS
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[Plan.__table__, Organisation.__table__, Agence.__table__, QRCode.__table__,

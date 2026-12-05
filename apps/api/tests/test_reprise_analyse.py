@@ -16,9 +16,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-reprise-analyse-0123456
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.api.v1.endpoints import agences, feedbacks
@@ -40,6 +39,7 @@ from app.services.ai.reprise_analyse import (
     DELAI_INDISPONIBLE, MAX_TENTATIVES, TYPE_ECHEC_REPRISE, ETAT_DISPONIBLE, ETAT_EN_ATTENTE, ETAT_INDISPONIBLE,
     delai_avant_tentative, etat_analyse, reprendre_analyses,
 )
+from tests.base_de_test import creer_moteur_de_test
 
 T0 = datetime(2026, 10, 1, 12, 0, 0, tzinfo=timezone.utc)
 CONTACT_NOM, CONTACT_TEL, CONTACT_EMAIL = "Awa Traore-SECRET", "70123456", "awa.secret@example.org"
@@ -72,7 +72,7 @@ def moteur(monkeypatch):
 
 @pytest.fixture()
 def ctx(moteur):
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

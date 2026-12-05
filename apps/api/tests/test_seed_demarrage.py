@@ -17,9 +17,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-seed-demarrage-01234567
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.main as application
 import app.services.ai.analyse_service as analyse_service
@@ -31,17 +30,16 @@ from app.db.session import Base
 from app.models.agence import Agence
 from app.models.enums import UserRole
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 CHEMIN_MAIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "main.py")
 
 
 @pytest.fixture()
 def memoire(monkeypatch):
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    moteur = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -57,14 +55,12 @@ def memoire(monkeypatch):
     monkeypatch.setattr(analyse_service, "organisation_a_la_fonctionnalite", lambda *a, **k: True)
     monkeypatch.setattr(settings, "APP_ENV", "development")
     for module in (seed, application):
-        assert module.engine.url.get_backend_name() == "sqlite"       # jamais la vraie base
+        assert est_moteur_jetable(module.engine)       # jamais la vraie base
     return SimpleNamespace(engine=moteur, Session=fabrique)
 
 
 def peupler(memoire, emails=("existant@client.io", "autre@client.io"), avec_qr=False):
     db = memoire.Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0))
-    db.flush()
     org = Organisation(id=uuid.uuid4(), nom="Client réel", active=True)
     db.add(org); db.flush()
     agence = Agence(id=uuid.uuid4(), organisation_id=org.id, nom="Agence réelle", ville="V", active=True, seuil_alerte=70)
@@ -147,7 +143,6 @@ def test_seed_refuse_si_des_utilisateurs_existent_sans_confirmation(memoire):
 
 def test_seed_refuse_si_seules_des_organisations_existent(memoire):
     db = memoire.Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0)); db.flush()
     db.add(Organisation(id=uuid.uuid4(), nom="Client", active=True)); db.commit(); db.close()
     with pytest.raises(seed.SeedRefuse):
         seed.seed_database()

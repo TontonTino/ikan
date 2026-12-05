@@ -16,9 +16,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-protection-formulaire-0
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_db
 from app.api.v1.endpoints import feedbacks, qr_codes
@@ -38,6 +37,7 @@ from app.models.suggestion import Suggestion
 from app.models.system_settings import SystemSettings
 from app.models.utilisateur import Utilisateur
 from app.utils.masquage import masquer_contacts
+from tests.base_de_test import creer_moteur_de_test
 
 TABLES = [Organisation.__table__, Agence.__table__, Utilisateur.__table__, QRCode.__table__, Categorie.__table__,
           Feedback.__table__, HistoriqueFeedback.__table__, DemandeContact.__table__, AnalyseIA.__table__,
@@ -52,7 +52,7 @@ def ctx(monkeypatch):
     analyses = []
     monkeypatch.setattr(feedbacks, "analyser_feedback", lambda feedback_id, db: analyses.append(feedback_id))
 
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(engine, tables=TABLES)
     Session = sessionmaker(bind=engine)
     db = Session()

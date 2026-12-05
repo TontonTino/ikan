@@ -14,9 +14,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-parametres-systeme-0123
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import feedbacks, qr_codes, system
 from app.core.erreurs_validation import installer_erreurs_validation
@@ -26,15 +25,16 @@ from app.models.agence import Agence
 from app.models.enums import UserRole
 from app.models.journal_audit import JournalAudit
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.qr_code import QRCode
 from app.models.system_settings import RETENTION_MOIS_DEFAUT, SystemSettings
 from app.models.utilisateur import Utilisateur
 from app.services import journal_audit as journal
 from app.services import parametres_systeme as limites
+from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 HACHAGE = get_password_hash("Motdepasse-123")
-PLAN = uuid.uuid4()
+PLAN = PLAN_GRATUIT_ID
 URL = "/system/settings"
 ENORME = 10 ** 30
 
@@ -46,8 +46,8 @@ def _ecriture_synchrone(monkeypatch):
 
 @pytest.fixture()
 def ctx():
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)  # jamais la vraie base
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -69,7 +69,6 @@ def ctx():
     app.dependency_overrides[get_db] = base
 
     db = Session()
-    db.add(Plan(id=PLAN, code="gratuit", nom="Gratuit"))
     org = Organisation(id=uuid.uuid4(), nom="Client X", active=True, plan_id=PLAN)
     db.add(org); db.flush()
     agence = Agence(id=uuid.uuid4(), organisation_id=org.id, nom="Agence X1", ville="Lyon", active=True)

@@ -18,10 +18,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-issues-tests-0123456789
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import issues
@@ -40,11 +38,12 @@ from app.models.organisation import Organisation
 from app.models.plan import Plan
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
+from tests.base_de_test import activer_cles_etrangeres_session, creer_moteur_de_test
 
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[
@@ -364,14 +363,14 @@ def test_source_utilisee_ne_peut_pas_etre_supprimee_et_issue_sans_occurrence_res
     db = ctx.Session()
     # SQLite n'applique les clés étrangères que si on l'active explicitement (PostgreSQL
     # les applique toujours) : nécessaire pour vérifier fk_issues_issue_origine_same_organisation.
-    db.execute(text("PRAGMA foreign_keys=ON"))
+    activer_cles_etrangeres_session(db)
     db.delete(db.get(Issue, UUID(source_id)))
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
 
     # Une fois l'occurrence supprimée, la source n'est plus référencée et redevient supprimable.
-    db.execute(text("PRAGMA foreign_keys=ON"))
+    activer_cles_etrangeres_session(db)
     occurrence_row = db.get(Issue, UUID(occurrence.json()["id"]))
     db.delete(occurrence_row)
     db.commit()

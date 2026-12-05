@@ -18,10 +18,9 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-journal-audit-012345678
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import agences, auth, journal as route_journal, organisations, qr_codes, system, utilisateurs
 from app.core.config import settings
@@ -35,10 +34,12 @@ from app.models.feedback import Feedback
 from app.models.journal_audit import JournalAudit
 from app.models.organisation import Organisation
 from app.models.plan import Plan
+from app.services.plan_catalog import PLAN_GRATUIT_ID
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
 from app.services import journal_audit as journal
 from app.services.administrateurs import MESSAGE_AUTO_PROTECTION, MESSAGE_DERNIER_ADMIN
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable, sqlite_seulement
 
 MDP = "Motdepasse-123"
 HACHAGE = get_password_hash(MDP)                  # un seul hachage (argon2 est lent) réutilisé pour tous les comptes de test
@@ -46,7 +47,7 @@ PIEGE_MDP = "Piege-MotDePasse-Secret-9!"
 PIEGE_NOUVEAU_MDP = "Autre-Piege-Secret-77!"
 PIEGE_TEL = "0612345678"
 PIEGE_AVIS = "TEXTE-AVIS-PIEGE-NE-DOIT-JAMAIS-APPARAITRE"
-PLAN_A, PLAN_B = uuid.uuid4(), uuid.uuid4()
+PLAN_A, PLAN_B = PLAN_GRATUIT_ID, uuid.uuid4()
 
 
 @pytest.fixture(autouse=True)
@@ -56,8 +57,8 @@ def _ecriture_synchrone(monkeypatch):
 
 @pytest.fixture()
 def ctx():
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)  # jamais la vraie base
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -79,7 +80,8 @@ def ctx():
     app.dependency_overrides[get_db] = base
 
     db = Session()
-    db.add_all([Plan(id=PLAN_A, code="gratuit", nom="Gratuit"), Plan(id=PLAN_B, code="pro", nom="Pro", ordre=3)])
+    # Le forfait Gratuit (PLAN_A) existe déjà dans toute base de test (conftest.py, invariant du modèle).
+    db.add(Plan(id=PLAN_B, code="pro", nom="Pro", ordre=3))
     org_p = Organisation(id=uuid.uuid4(), nom="Plateforme", active=True, plan_id=PLAN_A)
     org_x = Organisation(id=uuid.uuid4(), nom="Client X", active=True, secteur_code="telecom", plan_id=PLAN_A)
     db.add_all([org_p, org_x]); db.flush()
@@ -705,6 +707,8 @@ def test_le_module_de_lecture_ne_definit_aucune_route_d_ecriture():
     assert [(r.path, sorted(r.methods)) for r in route_journal.router.routes] == [("/journal", ["GET"])]
 
 
+@sqlite_seulement("déclencheur d'ajout seul de la base SQLite de test ; le vrai déclencheur PostgreSQL (migration) est vérifié par "
+                  "test_journal_audit_postgres.py")
 def test_ajout_seul_au_niveau_de_la_base_sqlite_de_test(ctx):
     db = ctx.Session()
     try:

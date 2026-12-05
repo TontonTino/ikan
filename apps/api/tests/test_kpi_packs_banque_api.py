@@ -19,9 +19,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-kpi-packs-banque-api-01
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import kpis
@@ -39,6 +37,7 @@ from app.models.issue_escalation import IssueEscalation
 from app.models.organisation import Organisation
 from app.models.plan import Plan
 from app.models.qr_code import QRCode
+from tests.base_de_test import creer_moteur_de_test
 
 NOW = datetime.now(timezone.utc)
 
@@ -71,7 +70,7 @@ SECTEURS_SANS_NPS = ["sante", "commerce", "restauration", "hotellerie", "autre"]
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[Plan.__table__, Organisation.__table__, Agence.__table__, QRCode.__table__,

@@ -16,9 +16,7 @@ from datetime import datetime, timedelta, timezone
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-seed-reclamations-0123456789")
 
 import pytest
-from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import feedbacks as feedbacks_endpoint
 from app.db.session import Base
@@ -29,9 +27,7 @@ from app.models.enums import CriticiteType, SentimentType
 from app.models.feedback import Feedback
 from app.models.historique_feedback import HistoriqueFeedback
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.qr_code import QRCode
-from app.services.plan_catalog import PLAN_GRATUIT_ID
 from app.models.recommandation import Recommandation
 from app.services.ai.sentiment import analyser_sentiment
 from app.services.kpi.engine import (
@@ -42,6 +38,7 @@ from app.services.kpi.engine import (
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import seed_feedbacks_reclamations_demo as seed  # noqa: E402
+from tests.base_de_test import creer_moteur_de_test, activer_cles_etrangeres
 
 NOW = datetime.now(timezone.utc)
 CLES_TELECOM = ["accueil", "service_client", "carte_sim_numero", "forfaits_recharge",
@@ -51,18 +48,13 @@ AGENCES = sorted({p.agence for p in seed.PLAN} | {"Agence Orange Ouaga 2000"})
 
 @pytest.fixture()
 def ctx(monkeypatch):
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
 
-    @event.listens_for(engine, "connect")
-    def _fk_on(dbapi_conn, _record):
-        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+    activer_cles_etrangeres(engine)  # SQLite : désactivées par défaut ; PostgreSQL : toujours actives
 
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     db = Session()
-
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit"))  # forfait par défaut d'Organisation
-    db.flush()
     org = Organisation(id=uuid.uuid4(), nom="Orange Burkina Faso", active=True, secteur_code="telecom")
     autre_org = Organisation(id=uuid.uuid4(), nom="Autre opérateur", active=True, secteur_code="telecom")
     db.add_all([org, autre_org])

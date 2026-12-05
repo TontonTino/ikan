@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.feedback import Feedback
 from app.models.qr_code import QRCode
-
+from tests.base_de_test import restaurer_dependance
 from tests.test_alertes_episodes_postgres import donnees, pg  # noqa: F401  (même jeu de données, même base jetable)
 from tests.test_alertes_prise_en_charge_postgres import appeler
 
@@ -44,7 +44,7 @@ def session_tokyo(pg):  # noqa: F811
     precedent = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = override_db
     yield app
-    app.dependency_overrides[get_db] = precedent
+    restaurer_dependance(app, get_db, precedent)
     moteur.dispose()
 
 

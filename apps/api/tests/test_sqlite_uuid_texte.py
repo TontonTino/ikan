@@ -6,13 +6,15 @@ Sans cela, un identifiant dont l'écriture hexadécimale ressemble à un nombre 
 import uuid
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.db.session import Base
 from app.models.organisation import Organisation
+from tests.base_de_test import creer_moteur_de_test, sqlite_seulement
+
+pytestmark = sqlite_seulement("affinité texte des UUID sur SQLite (conftest.py) ; PostgreSQL a un vrai type UUID")
 
 IDENTIFIANTS = {
     "lettres": "0123456789abcdef0123456789abcdef",
@@ -23,7 +25,7 @@ IDENTIFIANTS = {
 
 @pytest.fixture()
 def session():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

@@ -18,31 +18,27 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-dernier-admin-012345678
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import organisations, utilisateurs
 from app.core.security import create_access_token, get_password_hash
 from app.db.session import Base, get_db
 from app.models.enums import UserRole
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
 from app.services import administrateurs
 from app.services.administrateurs import MESSAGE_AUTO_PROTECTION, MESSAGE_DERNIER_ADMIN
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, activer_cles_etrangeres, est_moteur_jetable
 
 
 @pytest.fixture()
 def ctx():
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"                  # jamais la vraie base
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)                                 # jamais la vraie base
 
-    @event.listens_for(moteur, "connect")
-    def _cles_etrangeres(connexion, _):                               # les ON DELETE CASCADE s'appliquent comme sur PostgreSQL
-        connexion.execute("PRAGMA foreign_keys=ON")
+    activer_cles_etrangeres(moteur)  # SQLite : désactivées par défaut ; PostgreSQL : toujours actives
 
     for table in Base.metadata.sorted_tables:
         try:
@@ -64,7 +60,6 @@ def ctx():
     app.dependency_overrides[get_db] = base
 
     db = Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0)); db.flush()
     org_p, org_q, org_c = (Organisation(id=uuid.uuid4(), nom=n, active=True) for n in ("Plateforme", "Seconde plateforme", "Client"))
     db.add_all([org_p, org_q, org_c]); db.flush()
 

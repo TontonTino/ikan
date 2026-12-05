@@ -22,9 +22,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-data-correctness-012345
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401  (enregistre tous les modèles)
 from app.api.v1.endpoints import dashboard, recommandations
@@ -50,6 +48,7 @@ from app.services.dashboard_helpers import (
     date_courte,
 )
 from app.services.kpi.engine import calculer_csat
+from tests.base_de_test import creer_moteur_de_test
 
 
 # ── Tendances ─────────────────────────────────────────────────────────────────────
@@ -171,7 +170,7 @@ def test_est_traite_meme_definition():
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

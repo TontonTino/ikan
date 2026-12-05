@@ -20,9 +20,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-isolation-multi-org-012
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401  (enregistre tous les modèles)
 from app.api.v1.endpoints import agences, alertes, analyses, feedbacks, issues, kpis, qr_codes, utilisateurs
@@ -37,13 +35,14 @@ from app.models.issue import Issue
 from app.models.organisation import Organisation
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
+from tests.base_de_test import creer_moteur_de_test
 
 REFUS = {403, 404}  # refus sécurisé : jamais 200
 
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

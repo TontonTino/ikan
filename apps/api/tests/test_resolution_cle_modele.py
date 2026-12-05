@@ -7,9 +7,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.db.session import Base
@@ -26,6 +24,7 @@ from app.services.ai.cles_modeles import (
 )
 from app.services.ai.recommandations import RECOMMANDATIONS_TEMPLATES as MODELES, generer_recommandations
 from app.services.categorie_templates import SECTEUR_CATEGORIES_DEPART
+from tests.base_de_test import creer_moteur_de_test
 
 DISPONIBLES = set(MODELES)
 
@@ -167,7 +166,7 @@ def test_les_appels_historiques_par_cle_sont_inchanges():
 
 @pytest.fixture()
 def db():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)
