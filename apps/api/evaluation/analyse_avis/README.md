@@ -50,3 +50,50 @@ Les chiffres mesurent la robustesse, pas la précision moyenne qu'on observerait
   permettra.
 - **La criticité dépend d'une définition** : l'exactitude mesure l'accord avec CE guide. Si l'équipe retient une autre
   définition (par exemple « note basse + texte négatif = critique »), il faut corriger les étiquettes, pas le moteur.
+
+## Étiqueter de VRAIS avis (deux annotateurs)
+
+Le jeu ci-dessus a été rédigé et étiqueté par une seule source. Avant de modifier une règle, on le complète par de vrais
+avis, étiquetés par **deux personnes qui ne se concertent pas**. Quatre étapes :
+
+**1. Extraire les avis (sur le serveur, lecture seule).** Depuis `apps/api`, avec la configuration de `ikan-api` :
+
+```bash
+python scripts/extraire_avis_a_etiqueter.py --total 50
+```
+
+Le script ne modifie rien. Il écarte les avis créés par les scripts de démonstration et ceux de moins de 10 caractères,
+tire 50 avis équilibrés par note, masque les téléphones, les e-mails et les noms connus, et écrit
+`~/etiquetage-avis-AAAAMMJJ/etiquetage-lionel.csv` et `etiquetage-rasmata.csv` (identiques). **Relisez-les** : un nom
+écrit seul et inconnu de la base (« merci à Awa ») n'est pas masqué automatiquement ; remplacez-le par `[NOM]`.
+
+**2. Étiqueter, chacun de son côté.** Ouvrez votre feuille dans Excel ou LibreOffice. Pour chaque avis, remplissez :
+- `sentiment` : `positif`, `neutre` ou `negatif` (accents et majuscules acceptés) ;
+- `criticite` : `faible`, `moyenne`, `elevee` ou `critique`, selon le guide d'annotation ci-dessus ;
+- `remarque` (facultatif) : un doute, un avis ambigu.
+
+Ne regardez ni la feuille de l'autre ni ce qu'a décidé IKAN AI. Enregistrez au même format (CSV, séparateur `;`).
+
+**3. Comparer.**
+
+```bash
+python -m evaluation.analyse_avis.comparer_etiquetages etiquetage-lionel.csv etiquetage-rasmata.csv
+```
+
+Le script affiche l'accord (kappa de Cohen : au-dessus de 0,6, l'étiquetage est fiable) et écrit `a-trancher.csv` : les
+avis où vous divergez. Discutez-les ensemble, remplissez `final_sentiment` et `final_criticite`, puis :
+
+```bash
+python -m evaluation.analyse_avis.comparer_etiquetages etiquetage-lionel.csv etiquetage-rasmata.csv --arbitrages a-trancher.csv
+```
+
+Si vos désaccords révèlent un point flou du guide, précisez le guide : c'est le but de l'exercice.
+
+**4. Mesurer IKAN AI sur ces avis.**
+
+```bash
+python -m evaluation.analyse_avis.evaluer --jeu consensus.csv
+```
+
+Ces fichiers contiennent de vrais textes de clients : ils restent dans l'équipe et ne sont jamais versés dans git (le
+`.gitignore` les refuse).

@@ -74,3 +74,9 @@ dist-demo/
 # Version déployée, écrite sur le serveur par scripts/deployer-ec2.sh
 .ikan-version.json
 .ikan-version.json.nouveau
+
+# Vrais avis clients préparés pour l'étiquetage (scripts/extraire_avis_a_etiqueter.py) : JAMAIS dans le dépôt public.
+etiquetage-*.csv
+a-trancher.csv
+consensus.csv
+etiquetage-avis-*/

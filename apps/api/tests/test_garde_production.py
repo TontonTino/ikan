@@ -203,10 +203,12 @@ SANS_GARDE_BLOQUANTE = {
     "scripts/creer_admin.py": "faite pour la production : avertissement explicite (avertir_si_production) au lieu d'un blocage",
     "scripts/verifier_mot_de_passe_demo.py": "contrôle fait pour la production, en LECTURE SEULE (transaction READ ONLY, toujours "
     "annulée) : avertissement explicite (avertir_si_production) au lieu d'un blocage",
+    "scripts/extraire_avis_a_etiqueter.py": "extraction d'avis anonymisés faite pour la production, en LECTURE SEULE "
+    "(transaction READ ONLY, toujours annulée) : avertissement explicite (avertir_si_production) au lieu d'un blocage",
 }
-AVEC_AVERTISSEMENT = {"scripts/creer_admin.py", "scripts/verifier_mot_de_passe_demo.py"}
+AVEC_AVERTISSEMENT = {"scripts/creer_admin.py", "scripts/verifier_mot_de_passe_demo.py", "scripts/extraire_avis_a_etiqueter.py"}
 # Scripts autorisés sur la production parce qu'ils n'écrivent rien : la lecture seule est vérifiée ci-dessous, pas seulement déclarée.
-EN_LECTURE_SEULE = {"scripts/verifier_mot_de_passe_demo.py"}
+EN_LECTURE_SEULE = {"scripts/verifier_mot_de_passe_demo.py", "scripts/extraire_avis_a_etiqueter.py"}
 
 
 def _scripts_ecrivant_en_base():
