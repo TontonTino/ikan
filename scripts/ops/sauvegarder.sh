@@ -103,6 +103,25 @@ else
   VEILLE=""
 fi
 
+# ── 3bis. Autres bases du serveur (ex. site vitrine) : IKAN_SAUVEGARDE_AUTRES_BASES="site=/chemin/vers/.env …" ──────
+# Chaque .env est lu sans être exécuté ; seule sa variable DATABASE_URL sert, jamais affichée.
+AUTRES=()
+for paire in ${IKAN_SAUVEGARDE_AUTRES_BASES:-}; do
+  nom="${paire%%=*}"; fichier_env="${paire#*=}"
+  [[ "$nom" =~ ^[a-z0-9-]{1,20}$ ]] || echec "nom de base invalide dans IKAN_SAUVEGARDE_AUTRES_BASES : $nom"
+  adresse="$( unset DATABASE_URL; charger_env "$fichier_env" '^DATABASE_URL$' && printf '%s' "${DATABASE_URL:-}" )" \
+    || echec "fichier illisible pour la base « $nom » : $fichier_env"
+  [ -n "$adresse" ] || echec "DATABASE_URL absente de $fichier_env (base « $nom »)."
+  exporter_pg "$adresse"; unset adresse
+  f="$DOSSIER/ikan-$nom-$HORODATAGE.dump"
+  pg_dump --format=custom --compress=9 --no-owner --no-privileges --schema=public --lock-wait-timeout=60000 --file="$f.partiel"
+  mv "$f.partiel" "$f"
+  n="$(pg_restore --list "$f" | grep -c ' TABLE DATA ' || true)"
+  [ "$n" -gt 0 ] || echec "la sauvegarde de la base « $nom » ne contient aucune table."
+  AUTRES+=("$f")
+  journal "base « $nom » : $n tables, $(stat -c %s "$f") octets, relecture OK"
+done
+
 # ── 4. Manifeste ─────────────────────────────────────────────────────────────────────────────────
 COMMIT="$(git -C "$RACINE" rev-parse --short HEAD 2>/dev/null || echo inconnu)"
 {
@@ -114,6 +133,10 @@ COMMIT="$(git -C "$RACINE" rev-parse --short HEAD 2>/dev/null || echo inconnu)"
     printf ',\n  "veille": {"fichier": "%s", "octets": %s, "sha256": "%s"}' \
       "$(basename "$VEILLE")" "$(stat -c %s "$VEILLE")" "$(sha256sum "$VEILLE" | cut -d' ' -f1)"
   fi
+  for f in "${AUTRES[@]}"; do
+    printf ',\n  "%s": {"fichier": "%s", "octets": %s, "sha256": "%s"}' \
+      "$(basename "$f" | sed -E 's/^ikan-(.*)-[0-9]{8}T[0-9]{6}Z\.dump$/base_\1/')" "$(basename "$f")" "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -d' ' -f1)"
+  done
   printf '\n}\n'
 } > "$MANIFESTE"
 
@@ -125,7 +148,7 @@ else
   PREFIXES=("quotidien/$(date -u +%Y/%m/%d)")
   [ "$(date -u +%d)" = "01" ] && PREFIXES+=("mensuel/$(date -u +%Y/%m)")
   for prefixe in "${PREFIXES[@]}"; do
-    for f in "$DUMP" ${VEILLE:+"$VEILLE"} "$MANIFESTE"; do
+    for f in "$DUMP" ${VEILLE:+"$VEILLE"} "${AUTRES[@]}" "$MANIFESTE"; do
       cle="$prefixe/$(basename "$f")"
       aws s3 cp --only-show-errors --sse AES256 "$f" "s3://$BUCKET/$cle"
       recu="$(aws s3api head-object --bucket "$BUCKET" --key "$cle" --query ContentLength --output text)"
@@ -136,7 +159,7 @@ else
 fi
 
 # ── 6. Rétention locale ──────────────────────────────────────────────────────────────────────────
-find "$DOSSIER" -maxdepth 1 -type f \( -name 'ikan-db-*.dump' -o -name 'ikan-veille-*.tar.gz' -o -name 'ikan-*.manifeste.json' \) \
+find "$DOSSIER" -maxdepth 1 -type f \( -name 'ikan-*.dump' -o -name 'ikan-veille-*.tar.gz' -o -name 'ikan-*.manifeste.json' \) \
      -mtime +"$RETENTION_LOCALE" -delete
 
 metrique SauvegardeReussie 1
