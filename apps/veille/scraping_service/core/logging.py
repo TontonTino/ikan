@@ -7,6 +7,9 @@ import sys
 from typing import Any
 
 
+_FORMATEUR_TRACE = logging.Formatter()
+
+
 class TokenMaskingFilter(logging.Filter):
     """Filtre qui masque les jetons, secrets OAuth et en-têtes d'autorisation.
 
@@ -55,6 +58,15 @@ class TokenMaskingFilter(logging.Filter):
                 record.args = {key: self._sanitize_entry(key, value) for key, value in record.args.items()}
             elif isinstance(record.args, tuple):
                 record.args = tuple(self._sanitize_value(value) for value in record.args)
+        # La trace d'une exception (logger.exception, exc_info=True) est ajoutée APRÈS le message par le formateur, à
+        # partir de record.exc_text s'il existe : on la formate ici, une fois, déjà masquée. Une erreur httpx cite
+        # l'URL appelée, et une URL Graph peut porter access_token=… .
+        if record.exc_info and not record.exc_text:
+            record.exc_text = self._sanitize_string(_FORMATEUR_TRACE.formatException(record.exc_info))
+        elif record.exc_text:
+            record.exc_text = self._sanitize_string(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self._sanitize_string(record.stack_info)
         return True
 
     def _sanitize_string(self, text: str) -> str:

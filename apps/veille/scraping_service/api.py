@@ -89,8 +89,9 @@ async def _periodic_sync() -> None:
             )
         except RateLimitError:
             continue
-        except Exception:
-            logger.warning("La synchronisation planifiée a échoué.")
+        except Exception as exc:
+            # Cause en argument : le filtre de masquage la nettoie (une URL Meta peut porter un jeton).
+            logger.warning("La synchronisation planifiée a échoué : %s: %s", type(exc).__name__, exc)
 
 
 async def _periodic_token_check() -> None:
@@ -101,8 +102,8 @@ async def _periodic_token_check() -> None:
                 store=page_store,
                 client_factory=facebook_client_factory,
             )
-        except Exception:
-            logger.warning("Le contrôle périodique des jetons a échoué.")
+        except Exception as exc:
+            logger.warning("Le contrôle périodique des jetons a échoué : %s: %s", type(exc).__name__, exc)
 
 
 app = FastAPI(

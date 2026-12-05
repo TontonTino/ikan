@@ -30,6 +30,9 @@ if "localhost" not in db_url and "127.0.0.1" not in db_url and "sslmode" not in 
 
 engine = create_engine(
     db_url,
+    # Sinon chaque erreur SQL recopie TOUS ses paramètres (questions, réponses, téléphones) dans son message, donc
+    # dans les journaux. Les valeurs restent invisibles ; la requête SQL, elle, reste lisible pour le diagnostic.
+    hide_parameters=True,
     pool_pre_ping=True,
     pool_size=5,
     max_overflow=10,
@@ -43,6 +46,9 @@ class Base(DeclarativeBase):
     pass
 
 
+MESSAGE_ERREUR_INTERNE = "YAM a rencontré une erreur interne. Réessayez dans quelques instants."
+
+
 def get_db():
     """Dépendance FastAPI : fournit une session de base de données sécurisée."""
     db = None
@@ -53,12 +59,12 @@ def get_db():
         # Erreurs de la requête (401/403/404, validation 422) : ne PAS les
         # transformer en « erreur de connexion PostgreSQL » 500.
         raise
-    except Exception as e:
-        logger.error(f"[DB CONNECTION ERROR] {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erreur de connexion PostgreSQL: {str(e)}",
-        )
+    except Exception:
+        # Cette dépendance encadre TOUTE la requête : l'erreur peut venir de la base comme de n'importe quel autre
+        # code. La trace complète va dans les journaux ; l'utilisateur ne reçoit qu'un message neutre, car le texte
+        # d'une exception peut contenir des données client ou des détails d'infrastructure.
+        logger.exception("Erreur inattendue pendant le traitement d'une requête")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=MESSAGE_ERREUR_INTERNE)
     finally:
         if db is not None:
             try:

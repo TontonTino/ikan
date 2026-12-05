@@ -27,7 +27,12 @@ _API_VERSION = "v21.0"
 
 
 class WhatsAppProviderError(RuntimeError):
-    """Erreur levée pour tout problème d'envoi WhatsApp."""
+    """Erreur levée pour tout problème d'envoi WhatsApp. `status_code` permet de journaliser la cause sans le texte
+    de la réponse de Meta, qui peut citer le numéro du destinataire."""
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def _ensure_config() -> None:
@@ -97,6 +102,6 @@ def envoyer_message_template(
     response = requests.post(url, headers=headers, json=payload, timeout=30)
     if response.status_code != 200:
         raise WhatsAppProviderError(
-            f"Échec envoi WhatsApp (HTTP {response.status_code}) : {response.text}"
+            f"Échec envoi WhatsApp (HTTP {response.status_code}) : {response.text}", status_code=response.status_code
         )
     return response.json()

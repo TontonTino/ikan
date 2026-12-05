@@ -145,3 +145,56 @@ def test_logger_integration_masks_secrets_and_handles_dict():
     assert "'access_token': '[REDACTED]'" in handler.records[0]
     assert "secret_token_123" not in handler.records[0]
     assert "12345" in handler.records[0]
+
+
+def test_exception_traceback_is_masked_too():
+    """`logger.exception` / `exc_info=True` ajoutent le texte de l'exception APRÈS le message : il doit être masqué aussi
+    (une erreur httpx cite l'URL appelée, et l'URL Graph peut porter access_token=…)."""
+    import io
+
+    flux = io.StringIO()
+    journal = logging.getLogger("test.traceback.masque")
+    handler = logging.StreamHandler(flux)
+    journal.addHandler(handler)
+    apply_token_masking(journal)
+    try:
+        try:
+            raise RuntimeError("échec GET https://graph.facebook.com/v19.0/me?access_token=EAAsecretXYZ&fields=id")
+        except RuntimeError:
+            journal.exception("Appel Meta en échec")
+            journal.warning("Avec exc_info", exc_info=True)
+    finally:
+        journal.removeHandler(handler)
+
+    sortie = flux.getvalue()
+    assert "Appel Meta en échec" in sortie and "RuntimeError" in sortie  # la trace reste utile
+    assert "EAAsecretXYZ" not in sortie
+    assert "access_token=[REDACTED]" in sortie
+
+
+def test_periodic_failures_log_their_cause(monkeypatch, caplog):
+    """Un échec de synchronisation planifiée doit dire POURQUOI (type et message masqué), pas seulement « a échoué »."""
+    import asyncio
+
+    from scraping_service import api
+
+    async def _panne(**kwargs):
+        raise RuntimeError("Meta injoignable, url ?access_token=EAAsecretXYZ")
+
+    sommeils = iter([None])
+
+    async def _sommeil(_):
+        if next(sommeils, "stop") == "stop":
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(api, "sync_all", _panne)
+    monkeypatch.setattr(api.asyncio, "sleep", _sommeil)
+    monkeypatch.setattr(api.settings, "sync_interval_minutes", 1)
+    monkeypatch.setattr(logging.getLogger("veille"), "propagate", True)
+    with caplog.at_level(logging.WARNING, logger="veille"):
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(api._periodic_sync())
+
+    message = next(r.getMessage() for r in caplog.records if "synchronisation planifiée" in r.getMessage())
+    assert "RuntimeError" in message and "Meta injoignable" in message
+    assert "EAAsecretXYZ" not in message
