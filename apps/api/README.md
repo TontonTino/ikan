@@ -33,6 +33,25 @@ pip install pip-audit && pip-audit -r requirements.txt
 `--universal` écrit les marqueurs de plateforme (ex. `uvloop ; sys_platform != 'win32'`) : le même fichier s'installe sur le
 serveur Linux et sur un poste Windows.
 
+## Journaux
+
+Une seule configuration, `app/core/journaux.py`, appelée au chargement de `app/main.py` : tous les journaux (API, uvicorn,
+APScheduler) sortent au même format, sur la sortie standard (en production : systemd → journald → rsyslog → CloudWatch).
+
+| Variable | Valeurs | Par défaut |
+|---|---|---|
+| `LOG_FORMAT` | `json` (une ligne JSON par événement) ou `texte` (lisible) | `json` en production, `texte` ailleurs |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` |
+
+Dans le code : `journal = logging.getLogger(__name__)` puis `journal.info("Tâche « %s » planifiée", identifiant)` (arguments
+séparés, jamais de f-string) ; `journal.exception(...)` dans un `except` pour garder la trace. Jamais de `print` dans
+l'application (les scripts en ligne de commande, eux, s'adressent à une personne et peuvent afficher).
+
+Chaque requête reçoit un identifiant (`X-Request-ID`, repris de l'appelant s'il est sûr), renvoyé dans la réponse et présent
+dans chaque ligne journalisée pendant la requête : avec la valeur lue dans le navigateur, on retrouve toutes les lignes
+correspondantes (requêtes Logs Insights : `docs/exploitation/surveillance.md`). E-mails et téléphones sont masqués dans
+chaque ligne, traces d'erreur comprises.
+
 ## Tests
 
 ```
