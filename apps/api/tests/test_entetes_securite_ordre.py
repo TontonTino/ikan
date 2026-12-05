@@ -44,6 +44,10 @@ def test_le_middleware_d_en_tetes_est_le_plus_exterieur_de_la_pile():
         pile = getattr(pile, "app", None)
     assert noms[0] == "EntetesSecurite"
     assert noms.index("EntetesSecurite") < noms.index("ProtectionCSRF") < noms.index("ExceptionMiddleware")
+    # Identifiant de requête (app/core/journaux.py) : juste sous les en-têtes de sécurité, et AUTOUR du gestionnaire des
+    # erreurs 500, pour que le journal d'une erreur et sa réponse portent le même identifiant.
+    assert noms[1] == "IdentifiantRequete"
+    assert noms.index("IdentifiantRequete") < noms.index("ServerErrorMiddleware")
 
 
 def test_un_403_csrf_porte_les_en_tetes_de_securite(client, monkeypatch):

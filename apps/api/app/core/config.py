@@ -4,7 +4,7 @@ Charge les variables d'environnement depuis le fichier .env
 """
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import AnyHttpUrl
-from typing import List
+from typing import Literal, List
 
 from app.core.cors import origines_autorisees
 
@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     # vers une base dédiée (voir commentaire dans session.py). Volontairement absent de
     # render.yaml pour rester à False en production tant que ce basculement n'a pas eu lieu.
     ENFORCE_DB_ISOLATION: bool = False
+    # Journaux (app/core/journaux.py) : `json` (une ligne JSON par événement, pour CloudWatch) ou `texte` (lisible).
+    # Sans valeur : `json` en production, `texte` ailleurs. Niveau : DEBUG, INFO, WARNING, ERROR ou CRITICAL.
+    LOG_FORMAT: Literal["json", "texte"] | None = None
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     DEBUG: bool = True
@@ -44,6 +49,11 @@ class Settings(BaseSettings):
     # CORS : liste séparée par des virgules (sans JSON). OBLIGATOIRE hors développement (client + dashboard) :
     # sans elle, l'API refuse de démarrer. En développement, repli sur localhost (voir app/core/cors.py).
     ALLOWED_ORIGINS: str | None = None
+
+    @property
+    def format_journaux(self) -> str:
+        """Format effectif des journaux : LOG_FORMAT s'il est défini, sinon `json` en production et `texte` ailleurs."""
+        return self.LOG_FORMAT or ("json" if self.APP_ENV == "production" else "texte")
 
     @property
     def allowed_origins_list(self) -> List[str]:

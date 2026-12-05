@@ -9,6 +9,11 @@ from fastapi.responses import JSONResponse
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.core.config import settings
+from app.core.journaux import configurer_journaux, installer_identifiant_requete
+
+# Journaux : configurés AVANT tout le reste, pour que les messages émis au chargement des modules suivent déjà le format
+# commun (app/core/journaux.py).
+configurer_journaux(settings.format_journaux, settings.LOG_LEVEL)
 from app.core.body_limit import LimiteCorpsPublic
 from app.core.cors import appliquer_cors
 from app.core.csrf import ProtectionCSRF
@@ -88,60 +93,14 @@ def on_startup():
     # d'utilisateurs, d'agences ni d'organisations. Les données de démonstration se chargent à la main,
     # en local uniquement : `python seed.py` (voir apps/api/README.md et seed.py).
 
-    # Jobs quotidiens — même scheduler pour tous (pas d'instance séparée par job).
-    # Chaque enregistrement est indépendant : l'échec de l'un n'empêche jamais
-    # les autres d'être planifiés.
-    from apscheduler.triggers.cron import CronTrigger
-
-    try:
-        from app.services.stripe_downgrade_job import degrader_organisations_en_echec_de_paiement
-        scheduler.add_job(
-            degrader_organisations_en_echec_de_paiement,
-            CronTrigger(hour=3, minute=0),
-            id="degradation_paiement_echoue",
-            replace_existing=True,
-        )
-        print("[STARTUP SCHEDULER] Job de dégradation automatique planifié (tous les jours à 3h).")
-    except Exception as e:
-        print(f"[STARTUP SCHEDULER LOG ERROR] {e}")
-
-    try:
-        from app.services.quota_alert_job import envoyer_alertes_quota
-        scheduler.add_job(
-            envoyer_alertes_quota,
-            CronTrigger(hour=4, minute=0),
-            id="alertes_quota",
-            replace_existing=True,
-        )
-        print("[STARTUP SCHEDULER] Job d'alertes de quota planifié (tous les jours à 4h).")
-    except Exception as e:
-        print(f"[STARTUP SCHEDULER LOG ERROR] {e}")
-
-    # IA-01 : reprise des analyses en échec, toutes les 5 minutes (même scheduler ; aucune lecture n'y touche).
-    try:
-        from apscheduler.triggers.interval import IntervalTrigger
-        from app.services.ai.reprise_analyse import INTERVALLE_JOB_MINUTES, reprendre_analyses
-        scheduler.add_job(
-            reprendre_analyses,
-            IntervalTrigger(minutes=INTERVALLE_JOB_MINUTES),
-            id="reprise_analyses_ia",
-            replace_existing=True,
-            max_instances=1,
-            coalesce=True,
-        )
-        print(f"[STARTUP SCHEDULER] Job de reprise des analyses planifié (toutes les {INTERVALLE_JOB_MINUTES} minutes).")
-    except Exception as e:
-        print(f"[STARTUP SCHEDULER LOG ERROR] {e}")
-
-    try:
-        if not scheduler.running:
-            scheduler.start()
-    except Exception as e:
-        print(f"[STARTUP SCHEDULER LOG ERROR] {e}")
+    # Tâches planifiées : déclarées et planifiées dans app/services/planificateur.py (un échec est journalisé en ERROR avec le
+    # nom de la tâche, sans empêcher les autres).
+    from app.services.planificateur import planifier_taches
+    planifier_taches(scheduler)
 
 _origines_cors = settings.allowed_origins_list
 # Ligne de démarrage : origines publiques uniquement, aucun secret.
-print(f"[CORS] APP_ENV={settings.APP_ENV} origines autorisées : {', '.join(_origines_cors)}")
+logger.info("CORS : APP_ENV=%s, origines autorisées : %s", settings.APP_ENV, ", ".join(_origines_cors))
 # Plafond de taille du corps des envois publics (POST /feedbacks, /feedbacks/{id}/nps). Ajouté AVANT le CORS : le CORS
 # l'enveloppe, donc un refus 413 porte les en-têtes CORS et reste lisible par le navigateur.
 app.add_middleware(LimiteCorpsPublic)
@@ -149,6 +108,9 @@ app.add_middleware(LimiteCorpsPublic)
 app.add_middleware(ProtectionCSRF)
 appliquer_cors(app, _origines_cors)
 # En-têtes de sécurité (SD-11) : enveloppe la pile complète, donc aussi les réponses d'erreur 500.
+# Identifiant de requête (X-Request-ID) : enveloppe le gestionnaire des erreurs 500 (le journal d'une erreur et sa réponse
+# portent le même identifiant). Posé AVANT les en-têtes de sécurité, qui restent ainsi le middleware le plus extérieur.
+installer_identifiant_requete(app)
 installer_entetes_securite(app)
 
 # Inclusion des routes
