@@ -1,5 +1,5 @@
 # IKAN AI — formulaire client QR (Node, port 4321). Modèle de production : installé par scripts/ops/installer-serveur.sh dans /etc/systemd/system/.
-# Configuration et secrets : /etc/ikan/client.env (root:root, chmod 600, lue par systemd AVANT de passer à l'utilisateur ec2-user ; jamais dans git).
+# Configuration et secrets : apps/client/.env.production (PUBLIC_API_URL, SSR_FORWARD_SECRET), ec2-user, chmod 600.
 [Unit]
 Description=IKAN AI - formulaire client QR (Node, port 4321)
 Wants=network-online.target
@@ -9,12 +9,13 @@ After=network-online.target
 User=ec2-user
 Group=ec2-user
 WorkingDirectory=/home/ec2-user/ikan/apps/client
-EnvironmentFile=/etc/ikan/client.env
-ExecStart=/bin/bash -lc 'exec node /home/ec2-user/ikan/apps/client/serveur.mjs'
+EnvironmentFile=/home/ec2-user/ikan/apps/client/.env.production
+# Chemin de Node installé par nvm (même version que sur le serveur) : à adapter si VERSION_NODE change.
+ExecStart=/home/ec2-user/.nvm/versions/node/v20.20.2/bin/node ./serveur.mjs
 SyslogIdentifier=ikan-client
 Environment=HOST=127.0.0.1 PORT=4321 NODE_ENV=production
-Restart=on-failure
-RestartSec=5
+Restart=always
+RestartSec=3
 # Durcissement (CIS, moindre privilège) : pas d'élévation de droits, système en lecture seule sauf le dossier de l'application.
 NoNewPrivileges=yes
 PrivateTmp=yes

@@ -11,8 +11,8 @@
 #
 # Prérequis, à déposer AVANT (jamais dans git ; liste et emplacement : RUNBOOK, « Liste des secrets ») :
 #   /etc/ikan/serveur.env   paramètres non secrets (modèle deploy/config/serveur.env.exemple)
-#   /etc/ikan/api.env, agent.env, veille.env, client.env      secrets (root:root, chmod 600)
-#   /home/ec2-user/ikan/apps/client/.env.production, apps/dashboard/.env.production   adresses publiques lues par les builds
+#   /home/ec2-user/ikan/apps/{api,agent,veille}/.env, apps/client/.env.production, apps/dashboard/.env.production
+#   (ec2-user, chmod 600 ; à déposer après l'étape 4 « Code » puis relancer le script : il s'arrête tant qu'ils manquent)
 #
 # Étapes : 1 paquets  2 durcissement (mises à jour auto, SSH)  3 Node  4 code  5 environnements Python  6 unités systemd
 #          7 nginx + certificats  8 premier déploiement (scripts/deployer-ec2.sh)  9 sauvegardes et surveillance.
@@ -36,20 +36,22 @@ lire
 VERSION_POSTGRESQL="${VERSION_POSTGRESQL:-17}"; VERSION_NODE="${VERSION_NODE:-20}"
 RACINE=/home/ec2-user/ikan
 
-echo "== 0. Secrets présents ? (noms seulement, aucune valeur lue)"
+echo "== 0. Fichiers de configuration et secrets présents ? (noms seulement, aucune valeur lue)"
+# Emplacements réels relevés le 05/12/2026 : chaque application lit son propre fichier.
 manque=0
-for f in api agent veille client; do
-  if sudo test -r "/etc/ikan/$f.env"; then
-    droits="$(sudo stat -c '%U:%G %a' "/etc/ikan/$f.env")"
-    [ "$droits" = "root:root 600" ] || echo "  ATTENTION /etc/ikan/$f.env : $droits (attendu root:root 600)"
-    echo "  ok  /etc/ikan/$f.env"
-  else echo "  MANQUANT /etc/ikan/$f.env"; manque=1; fi
+for f in apps/api/.env apps/agent/.env apps/veille/.env apps/client/.env.production apps/dashboard/.env.production; do
+  chemin="$RACINE/$f"
+  if [ -f "$chemin" ]; then
+    droits="$(stat -c '%U %a' "$chemin")"
+    [ "$droits" = "ec2-user 600" ] || echo "  ATTENTION $f : $droits (attendu ec2-user 600 : chmod 600 $chemin)"
+    echo "  ok  $f"
+  else echo "  MANQUANT $f"; manque=1; fi
 done
-[ "$manque" -eq 0 ] || [ "$ESSAI" -eq 1 ] || { echo "Déposez les fichiers manquants (RUNBOOK, « Liste des secrets »), puis relancez." >&2; exit 1; }
+[ "$manque" -eq 0 ] || [ "$ESSAI" -eq 1 ] || [ ! -d "$RACINE/.git" ] || { echo "Déposez les fichiers manquants (RUNBOOK, « Liste des secrets »), puis relancez." >&2; exit 1; }
 
 echo "== 1. Paquets"
 faire sudo dnf install -y -q git python3.11 python3.11-pip nginx certbot python3-certbot-nginx \
-  "postgresql$VERSION_POSTGRESQL" rsyslog dnf-automatic jq tar gzip gettext
+  "postgresql$VERSION_POSTGRESQL" "postgresql$VERSION_POSTGRESQL-server" rsyslog dnf-automatic jq tar gzip gettext
 
 echo "== 2. Durcissement (CIS Amazon Linux 2023)"
 # Mises à jour de SÉCURITÉ appliquées automatiquement chaque jour (sans redémarrage automatique).

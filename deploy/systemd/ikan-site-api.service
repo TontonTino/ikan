@@ -1,0 +1,29 @@
+# IKAN AI — API du site vitrine (dépôt séparé TontonTino/ikanai-site, Node). Relevé du serveur au 05/12/2026, durcissement ajouté.
+# Configuration et secrets : /home/ec2-user/ikanai-site/backend/.env (ec2-user, chmod 600). Jamais dans git.
+# ATTENTION relevé : le service écoutait sur *:4000 (toutes interfaces). Il doit écouter sur 127.0.0.1 derrière le serveur web,
+# et le port 4000 doit être fermé dans le groupe de sécurité (voir docs/exploitation/releve-serveur-2026-12-05.md).
+[Unit]
+Description=IKAN AI - API du site vitrine
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/ikanai-site/backend
+EnvironmentFile=/home/ec2-user/ikanai-site/backend/.env
+ExecStart=/home/ec2-user/.nvm/versions/node/v20.20.2/bin/node dist/index.js
+SyslogIdentifier=ikan-site-api
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
