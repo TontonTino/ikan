@@ -23,7 +23,7 @@ trap 'echo "ÉCHEC ligne $LINENO : « $BASH_COMMAND »" >&2' ERR
 ESSAI=0; [ "${1:-}" = "--essai" ] && ESSAI=1
 RACINE="${IKAN_RACINE:-/home/ec2-user/ikan}"
 D="$RACINE/deploy"
-SERVICES=(ikan-api ikan-agent ikan-veille ikan-client ikan-api-demo ikan-agent-demo ikan-demo-remise-a-zero ikan-sauvegarde ikan-test-restauration)
+SERVICES=(ikan-api ikan-agent ikan-veille ikan-client ikan-site-api ikan-api-demo ikan-agent-demo ikan-demo-remise-a-zero ikan-sauvegarde ikan-test-restauration)
 
 faire() { if [ "$ESSAI" -eq 1 ]; then echo "  [essai] $*"; else echo "  $*"; "$@"; fi; }
 # Copie seulement si le contenu diffère ; renvoie 0 si un changement a eu lieu.

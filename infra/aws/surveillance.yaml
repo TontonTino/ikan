@@ -26,7 +26,7 @@ Parameters:
     Type: Number
     Default: 30
     AllowedValues: [7, 14, 30, 60, 90, 180, 365]
-    Description: Conservation des journaux des services et de nginx (ils contiennent des adresses IP, pas plus que nécessaire).
+    Description: Conservation des journaux des services et du serveur web (ils contiennent des adresses IP, pas plus que nécessaire).
 
 Resources:
   SujetAlertes:
@@ -55,9 +55,9 @@ Resources:
   JournauxServices:
     Type: AWS::Logs::LogGroup
     Properties: { LogGroupName: /ikan/production/services, RetentionInDays: !Ref RetentionJournauxJours }
-  JournauxNginx:
+  JournauxWeb:
     Type: AWS::Logs::LogGroup
-    Properties: { LogGroupName: /ikan/production/nginx, RetentionInDays: !Ref RetentionJournauxJours }
+    Properties: { LogGroupName: /ikan/production/web, RetentionInDays: !Ref RetentionJournauxJours }
   JournauxExploitation:
     Type: AWS::Logs::LogGroup
     Properties: { LogGroupName: /ikan/production/exploitation, RetentionInDays: 365 }   # déploiements, sauvegardes : piste d'audit
@@ -75,7 +75,7 @@ Resources:
   FiltreErreurs5xx:
     Type: AWS::Logs::MetricFilter
     Properties:
-      LogGroupName: !Ref JournauxNginx
+      LogGroupName: !Ref JournauxWeb
       FilterPattern: "[ip, id, user, horodatage, requete, statut=5*, ...]"
       MetricTransformations:
         - { MetricNamespace: IKAN/Exploitation, MetricName: Erreurs5xx, MetricValue: "1", DefaultValue: 0 }
@@ -187,7 +187,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ikan-public-app-injoignable
-      AlarmDescription: "Application injoignable par son adresse publique (DNS, certificat, nginx ou service) depuis 3 minutes. RUNBOOK, Un service tombe."
+      AlarmDescription: "Application injoignable par son adresse publique (DNS, certificat, Apache ou service) depuis 3 minutes. RUNBOOK, Un service tombe."
       Namespace: IKAN/Exploitation
       MetricName: ServiceDisponible
       Dimensions:
@@ -276,7 +276,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: ikan-erreurs-5xx
-      AlarmDescription: "Au moins 10 réponses 5xx de nginx en 5 minutes, les utilisateurs voient des erreurs. RUNBOOK, Erreurs répétées."
+      AlarmDescription: "Au moins 10 réponses 5xx du serveur web (Apache) en 5 minutes, les utilisateurs voient des erreurs. RUNBOOK, Erreurs répétées."
       Namespace: IKAN/Exploitation
       MetricName: Erreurs5xx
       Statistic: Sum

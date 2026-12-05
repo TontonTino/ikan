@@ -105,15 +105,33 @@
             "retention_in_days": -1
           },
           {
-            "file_path": "/var/log/nginx/access.log",
-            "log_group_name": "/ikan/production/nginx",
-            "log_stream_name": "access",
+            "file_path": "/var/log/httpd/ssl_access_log",
+            "log_group_name": "/ikan/production/web",
+            "log_stream_name": "access-https",
             "retention_in_days": -1
           },
           {
-            "file_path": "/var/log/nginx/error.log",
-            "log_group_name": "/ikan/production/nginx",
+            "file_path": "/var/log/httpd/access_log",
+            "log_group_name": "/ikan/production/web",
+            "log_stream_name": "access-http",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/httpd/ssl_error_log",
+            "log_group_name": "/ikan/production/web",
+            "log_stream_name": "error-https",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/httpd/error_log",
+            "log_group_name": "/ikan/production/web",
             "log_stream_name": "error",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-site-api.log",
+            "log_group_name": "/ikan/production/services",
+            "log_stream_name": "ikan-site-api",
             "retention_in_days": -1
           }
         ]
