@@ -1,0 +1,28 @@
+# IKAN AI — service de veille (FastAPI, port 8002). Modèle de production : installé par scripts/ops/installer-serveur.sh dans /etc/systemd/system/.
+# Configuration et secrets : /etc/ikan/veille.env (root:root, chmod 600, lue par systemd AVANT de passer à l'utilisateur ec2-user ; jamais dans git).
+[Unit]
+Description=IKAN AI - service de veille (FastAPI, port 8002)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/ikan/apps/veille
+EnvironmentFile=/etc/ikan/veille.env
+ExecStart=/home/ec2-user/ikan/apps/veille/.venv/bin/uvicorn scraping_service.api:app --host 127.0.0.1 --port 8002
+SyslogIdentifier=ikan-veille
+Restart=on-failure
+RestartSec=5
+# Durcissement (CIS, moindre privilège) : pas d'élévation de droits, système en lecture seule sauf le dossier de l'application.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

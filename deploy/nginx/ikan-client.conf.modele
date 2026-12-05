@@ -1,0 +1,22 @@
+# IKAN AI — formulaire client des QR codes (Node, port 4321), sur son propre domaine. Rendu dans /etc/nginx/conf.d/ikan-client.conf
+# par scripts/ops/installer-serveur.sh SEULEMENT si DOMAINE_CLIENT diffère de DOMAINE_APP. Sinon, les chemins du formulaire
+# doivent être routés vers 127.0.0.1:4321 dans ikan-app.conf (à reprendre du relevé du serveur).
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${DOMAINE_CLIENT};
+    ssl_certificate     /etc/letsencrypt/live/${DOMAINE_CLIENT}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAINE_CLIENT}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    server_tokens off;
+    client_max_body_size 1m;
+    # Le serveur client pose ses propres en-têtes de sécurité (apps/client/serveur/entetes-securite.mjs).
+    location / {
+        proxy_pass http://127.0.0.1:4321;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
