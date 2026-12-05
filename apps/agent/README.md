@@ -82,6 +82,16 @@ Tests d'isolation (Postgres de test **local**, jamais la prod) :
 TEST_DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/ikanai_test python -m pytest
 ```
 
+Couplage avec le schéma de l'API (job CI « Couplage YAM ↔ schéma de l'API ») : applique les **vraies**
+migrations de `apps/api`, puis vérifie que `app/models/readonly.py` y correspond (colonnes, types, fuseau, valeurs
+d'enum, nullabilité, clés étrangères). À lancer après toute modification de `readonly.py` ou d'une migration de l'API :
+
+```bash
+# API_PYTHON = Python d'un environnement où apps/api/requirements.txt est installé
+SCHEMA_API_DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/ikanai_schema_api_test \
+API_PYTHON=../api/.venv/bin/python python -m pytest -q tests_couplage
+```
+
 ## Installation
 
 ```bash
