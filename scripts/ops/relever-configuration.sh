@@ -6,14 +6,16 @@
 #     sudo bash scripts/ops/relever-configuration.sh            → ~/releve-configuration-AAAAMMJJ/ (à relire, puis comparer)
 #     diff -ru deploy/ ~/releve-configuration-AAAAMMJJ/          (ou le résumé ecarts.txt produit à la fin)
 #
-# Masquage : valeurs des variables d'environnement (seuls les NOMS sont gardés), lignes nginx contenant password, secret,
+# Masquage : valeurs des variables d'environnement (seuls les NOMS sont gardés), lignes nginx et Apache contenant password, secret,
 # token, key ou auth. RELISEZ quand même le dossier avant de le copier ailleurs : un secret peut se cacher sous un autre nom.
 # ──────────────────────────────────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
-[ "$(id -u)" -eq 0 ] || { echo "À lancer avec sudo (lecture des unités et de nginx)." >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "À lancer avec sudo (lecture des unités et de la configuration web)." >&2; exit 1; }
 SORTIE="${1:-/home/ec2-user/releve-configuration-$(date -u +%Y%m%d)}"
 install -d -m 700 -o ec2-user "$SORTIE"
 masquer_nginx() { sed -E 's/((password|secret|token|key|auth)[^ ;]*[[:space:]]+)[^;]+;/\1«masqué»;/Ig'; }
+# Apache : une directive par ligne, sans « ; ». Les chemins de certificats (SSLCertificate*File) ne sont pas des secrets.
+masquer_apache() { sed -E '/^[[:space:]]*SSLCertificate(Key)?File[[:space:]]/!{/(password|secret|token|auth|key)/I s/^([[:space:]]*[^[:space:]]+).*/\1 «masqué»/}'; }
 
 echo "== Système"
 { cat /etc/os-release | grep -E '^(PRETTY_NAME|VERSION_ID)='; uname -r
@@ -40,8 +42,23 @@ for u in $(systemctl list-unit-files 'ikan-*' --no-legend | awk '{print $1}'); d
   fi
 done
 
+echo "== Serveur web actif"
+for s in httpd nginx; do printf '%s : %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"; done > "$SORTIE/serveur-web.txt"
+
+# Le serveur de production tourne sous Apache (deploy/apache/) ; nginx n'est relevé que s'il est présent.
+echo "== Apache (lignes sensibles masquées)"
+if command -v httpd >/dev/null 2>&1; then
+  install -d "$SORTIE/apache"
+  httpd -S > "$SORTIE/apache/sites.txt" 2>&1 || true
+  for f in /etc/httpd/conf.d/ikan-*.conf; do
+    [ -f "$f" ] || continue
+    cible="$SORTIE/apache/$(basename "$f")"
+    masquer_apache < "$f" > "$cible"
+  done
+fi
+
 echo "== nginx (lignes sensibles masquées)"
-nginx -T 2>/dev/null | masquer_nginx > "$SORTIE/nginx-complet.txt" || echo "nginx -T a échoué" > "$SORTIE/nginx-complet.txt"
+nginx -T 2>/dev/null | masquer_nginx > "$SORTIE/nginx-complet.txt" || echo "nginx -T a échoué ou absent" > "$SORTIE/nginx-complet.txt"
 
 echo "== Fichiers .env du dépôt (noms seulement)"
 for f in /home/ec2-user/ikan/apps/*/.env /home/ec2-user/ikan/apps/*/.env.* /home/ec2-user/ikan-demo/*.env; do
@@ -54,4 +71,4 @@ chown -R ec2-user "$SORTIE"; chmod -R go-rwx "$SORTIE"
 echo
 echo "Relevé écrit dans $SORTIE. Relisez-le, puis comparez :"
 echo "  diff <(sed 's/[[:space:]]\\+/ /g' $SORTIE/systemd/ikan-api.service) <(sed 's/[[:space:]]\\+/ /g' ~/ikan/deploy/systemd/ikan-api.service)"
-echo "  less $SORTIE/nginx-complet.txt      # à comparer à deploy/nginx/ikan-app.conf.modele"
+echo "  diff -r ~/ikan/deploy/apache $SORTIE/apache      # configuration web en service (Apache)"
