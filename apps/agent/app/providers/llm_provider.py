@@ -95,7 +95,9 @@ def _completion(messages: list[dict], max_tokens: int) -> TexteGenere:
         choix = data["choices"][0]
         contenu = choix["message"].get("content")
     except (KeyError, IndexError, AttributeError, TypeError) as exc:
-        raise LLMProviderError(f"Format de réponse Groq inattendu : {data!r}") from exc
+        cles = sorted(data) if isinstance(data, dict) else type(data).__name__
+        # Seulement la structure : le contenu est du texte généré à partir des données des clients.
+        raise LLMProviderError(f"Format de réponse Groq inattendu (clés reçues : {cles})") from exc
 
     texte = TexteGenere(contenu if isinstance(contenu, str) else "")
     texte.finish_reason = choix.get("finish_reason")

@@ -25,6 +25,7 @@ CHANGEMENT par rapport au prototype (imposé par l'intégration réelle) :
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -38,6 +39,8 @@ from app.models.enums import StatutActionAgent, TypeActionAgent, CriticiteType
 from app.models.readonly import AnalyseIA, Agence, Feedback, QRCode
 from app.config.settings import settings
 from app.providers import llm_provider, whatsapp_provider
+
+logger = logging.getLogger(__name__)
 
 
 class FeedbackNonAnalyseError(RuntimeError):
@@ -284,7 +287,10 @@ def envoyer_whatsapp_si_applicable(
             action.whatsapp_erreur = None
         except whatsapp_provider.WhatsAppProviderError as e:
             action.statut_envoi_whatsapp = "echec"
-            action.whatsapp_erreur = str(e)
+            action.whatsapp_erreur = str(e)  # visible du manager dans l'application, jamais dans les journaux
+            logger.warning(
+                "Échec d'envoi WhatsApp pour l'action %s (HTTP %s).", action.id, e.status_code or "inconnu"
+            )
 
         db.commit()
     finally:

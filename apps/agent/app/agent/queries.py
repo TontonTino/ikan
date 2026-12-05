@@ -19,6 +19,7 @@ remplacer cette dérivation dans `_ligne_vers_dict()` ci-dessous.
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -28,6 +29,8 @@ from sqlalchemy.orm import Session
 
 from app.models.readonly import Feedback, AnalyseIA, Agence, QRCode, DemandeContact, MentionVeille
 from app.models.enums import SentimentType
+
+logger = logging.getLogger(__name__)
 
 _CRITICITES_ALERTE = {"elevee", "critique"}
 
@@ -819,7 +822,9 @@ def get_secteur_organisation(db: Session, organisation_id: uuid.UUID) -> Optiona
         ligne = db.execute(
             text("SELECT secteur_code FROM organisations WHERE id = :id"), {"id": organisation_id}
         ).first()
-    except Exception:
+    except Exception as exc:
         db.rollback()
+        # Sans ce journal, une vraie panne de base passait inaperçue : l'appelant ne voit jamais l'exception.
+        logger.warning("Secteur de l'organisation illisible (%s) — réponse sans contexte sectoriel.", type(exc).__name__)
         return None
     return ligne[0] if ligne else None
