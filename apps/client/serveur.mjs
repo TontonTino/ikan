@@ -5,7 +5,7 @@
  * serveur/reponses.mjs : compression gzip/brotli des réponses texte, Cache-Control par type de fichier, en-têtes de sécurité
  * aussi sur les fichiers statiques. Aucune dépendance ajoutée (node:zlib). Variables lues : PORT, HOST, PUBLIC_API_URL.
  *
- * Lancement : npm run build && npm start        (Render : `node ./serveur.mjs`, voir render.yaml)
+ * Lancement : npm run build && npm start        (production : unité systemd ikan-client, voir deploy/systemd/)
  */
 import { createServer } from 'node:http';
 import { adresseApi } from './serveur/adresse-api.mjs';

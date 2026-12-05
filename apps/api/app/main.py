@@ -76,7 +76,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.on_event("startup")
 def on_startup():
     """Planifie les jobs quotidiens. Le démarrage ne touche JAMAIS à la structure de la base (SD-03) : le schéma ne vient que de
-    `alembic upgrade head`, lancé AVANT le démarrage (voir render.yaml), et la commande échoue si la migration échoue."""
+    `alembic upgrade head`, lancé AVANT le démarrage (voir scripts/deployer-ec2.sh), et la commande échoue si la migration échoue."""
 
     # SD-02 : hors APP_ENV=production (Render), refuse de démarrer contre la base de production protégée. Aucune connexion ouverte.
     refuser_si_production(settings.DATABASE_URL, "démarrage de l'API", app_env=settings.APP_ENV)

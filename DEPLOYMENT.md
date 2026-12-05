@@ -56,7 +56,7 @@ En développement local, le formulaire client s'exécute par défaut sur `http:/
 Pour la mise en production lors de l'Orange Summer Challenge ou le déploiement client :
 
 ### A. Backend FastAPI (`apps/api`)
-* **Hébergeurs recommandés** : Railway, Render, Fly.io, ou serveur VPS (Ubuntu avec Docker + Nginx + Certbot).
+* **Production actuelle** : AWS EC2 — voir [`docs/deploiement-ec2.md`](docs/deploiement-ec2.md) et [`docs/exploitation/RUNBOOK.md`](docs/exploitation/RUNBOOK.md).
 * **Variables d'environnement requises** :
   ```env
   APP_ENV=production

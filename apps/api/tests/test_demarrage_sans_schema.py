@@ -1,6 +1,6 @@
 """
 SD-03 — le démarrage de l'API ne modifie JAMAIS la structure de la base : aucun ALTER, CREATE, DROP, aucun create_all(), aucune
-connexion à la base. Le schéma ne vient que de `alembic upgrade head`, lancé avant le démarrage (render.yaml).
+connexion à la base. Le schéma ne vient que de `alembic upgrade head`, lancé avant le démarrage (scripts/deployer-ec2.sh).
 Aucune base n'est touchée : le moteur est espionné, et toute tentative de connexion serait enregistrée (puis échouerait).
 """
 import os
