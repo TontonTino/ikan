@@ -18,10 +18,13 @@ psycopg2-binary==2.9.12
 Mako==1.4.1
 
 # Auth — vérification des JWT émis par le backend principal (même SECRET_KEY)
+# pip-audit (déc. 2026) signale python-jose (PYSEC-2026-4298) et ecdsa (PYSEC-2026-1325), sans correctif publié.
+# Non exploitables ici : YAM ne vérifie que du HS256 avec un secret symétrique (algorithms=[ALGORITHM] explicite,
+# voir app/api/deps.py) et ne signe jamais en ECDSA. À réévaluer si un algorithme asymétrique est un jour utilisé.
 python-jose==3.5.0
 cryptography==50.0.1
 ecdsa==0.19.2
-pyasn1==0.6.4
+pyasn1==0.6.5
 rsa==4.9.1
 six==1.17.0
 cffi==2.1.1
@@ -40,9 +43,9 @@ PyYAML==6.0.3
 
 # HTTP clients (Groq, WhatsApp Business Cloud API)
 requests==2.34.2
-urllib3==2.7.0
+urllib3==2.8.0
 idna==3.19
-certifi==2026.7.22
+certifi==2026.11.20
 charset-normalizer==3.5.1
 
 # Testing

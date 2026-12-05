@@ -57,6 +57,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         raise ConfigurationError("VEILLE_STATE_SECRET est obligatoire hors de l'environnement dev.")
     if settings.env != "dev" and not settings.token_encryption_key:
         raise ConfigurationError("VEILLE_TOKEN_ENCRYPTION_KEY est obligatoire hors de l'environnement dev.")
+    if settings.env != "dev" and settings.fb_app_id and not settings.facebook_redirect_uri:
+        # Non bloquant (le reste de la veille fonctionne) mais visible dès le démarrage, plutôt qu'au premier
+        # client qui tente de connecter sa Page et reçoit un 503.
+        logger.warning("VEILLE_FB_REDIRECT_URI est vide : la connexion d'une Page Facebook sera indisponible (503).")
     await bootstrap_default_page(store=page_store, client_factory=facebook_client_factory)
     tasks: list[asyncio.Task[None]] = []
     if settings.sync_interval_minutes > 0:
