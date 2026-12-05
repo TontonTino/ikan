@@ -1,0 +1,11 @@
+# Chaque minute. Si la sonde se tait (serveur arrêté), les alarmes CloudWatch « données manquantes » se déclenchent.
+[Unit]
+Description=IKAN AI - sonde de santé chaque minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,22 @@
+# IKAN AI : rotation quotidienne des journaux locaux (la copie de référence est dans CloudWatch Logs, durée de conservation définie
+# par infra/aws/surveillance.yaml). Copier dans /etc/logrotate.d/ikan.
+/var/log/ikan/ikan-*.log {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+    endscript
+}
+/var/log/ikan/deploiements.log {
+    monthly
+    rotate 24
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

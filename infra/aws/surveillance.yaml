@@ -1,0 +1,333 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  IKAN AI - surveillance de production : alertes e-mail (SNS), journaux centralisés à durée de conservation définie (CloudWatch
+  Logs), alarmes sur la disponibilité de chaque service (/health), les erreurs répétées, les sauvegardes, le certificat HTTPS,
+  le disque et la mémoire. Droits minimaux du serveur pour envoyer journaux et mesures. Docs : docs/exploitation/surveillance.md
+
+# Références : AWS Well-Architected OPS08 (observabilité), REL06 (surveiller les ressources), OPS10 (alerter et réagir) ;
+# pratiques SRE (alertes sur des symptômes visibles des utilisateurs, peu nombreuses et actionnables).
+
+Parameters:
+  EmailAlerte:
+    Type: String
+    AllowedPattern: "^[^@ ]+@[^@ ]+[.][^@ ]+$"
+    Description: Adresse qui reçoit les alertes (un e-mail de confirmation AWS arrive, cliquer sur le lien).
+  NomRoleInstance:
+    Type: String
+    Description: Nom du rôle IAM du serveur EC2 (le même que pour la pile ikan-sauvegardes).
+  DomainePrincipal:
+    Type: String
+    Default: app.ikanai.bf
+  TypeSystemeFichiers:
+    Type: String
+    Default: xfs
+    Description: Type du système de fichiers racine (Amazon Linux 2023 = xfs ; vérifier avec « df -T / »).
+  RetentionJournauxJours:
+    Type: Number
+    Default: 30
+    AllowedValues: [7, 14, 30, 60, 90, 180, 365]
+    Description: Conservation des journaux des services et de nginx (ils contiennent des adresses IP, pas plus que nécessaire).
+
+Resources:
+  SujetAlertes:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: ikan-alertes
+      DisplayName: IKAN AI alertes
+  AbonnementEmail:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref SujetAlertes, Protocol: email, Endpoint: !Ref EmailAlerte }
+  PolitiqueSujet:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref SujetAlertes]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SeulesLesAlarmesIkanPublient
+            Effect: Allow
+            Principal: { Service: cloudwatch.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref SujetAlertes
+            Condition: { ArnLike: { "aws:SourceArn": !Sub "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:ikan-*" } }
+
+  # ── Journaux : une durée de conservation définie pour chacun ─────────────────────────────────
+  JournauxServices:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /ikan/production/services, RetentionInDays: !Ref RetentionJournauxJours }
+  JournauxNginx:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /ikan/production/nginx, RetentionInDays: !Ref RetentionJournauxJours }
+  JournauxExploitation:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /ikan/production/exploitation, RetentionInDays: 365 }   # déploiements, sauvegardes : piste d'audit
+  JournauxDemo:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /ikan/demo/services, RetentionInDays: 7 }
+
+  FiltreErreursApplication:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref JournauxServices
+      FilterPattern: "?ERROR ?CRITICAL ?Traceback"
+      MetricTransformations:
+        - { MetricNamespace: IKAN/Exploitation, MetricName: ErreursApplication, MetricValue: "1", DefaultValue: 0 }
+  FiltreErreurs5xx:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref JournauxNginx
+      FilterPattern: "[ip, id, user, horodatage, requete, statut=5*, ...]"
+      MetricTransformations:
+        - { MetricNamespace: IKAN/Exploitation, MetricName: Erreurs5xx, MetricValue: "1", DefaultValue: 0 }
+
+  # ── Droits du serveur : écrire SES journaux et SES mesures, rien d'autre ─────────────────────
+  PolitiqueServeurSurveillance:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: ikan-serveur-surveillance
+      Roles: [!Ref NomRoleInstance]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EcrireLesJournauxIkan
+            Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+            Resource:
+              - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ikan/*"
+              - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ikan/*:log-stream:*"
+          - Sid: DecouvrirLesGroupes
+            Effect: Allow
+            Action: logs:DescribeLogGroups
+            Resource: "*"
+          - Sid: MesuresIkan
+            Effect: Allow
+            Action: cloudwatch:PutMetricData
+            Resource: "*"
+            Condition: { StringEquals: { "cloudwatch:namespace": "IKAN/Exploitation" } }
+
+  # ── Alarmes (chacune renvoie vers la section du RUNBOOK à suivre) ────────────────────────────
+
+  AlarmeIkanApi:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-api-indisponible
+      AlarmDescription: "ikan-api ne répond plus sur /health depuis 3 minutes (ou la sonde se tait, serveur arrêté ?). RUNBOOK, Un service tombe."
+      Namespace: IKAN/Exploitation
+      MetricName: ServiceDisponible
+      Dimensions:
+        - { Name: Service, Value: ikan-api }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeIkanAgent:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-agent-indisponible
+      AlarmDescription: "ikan-agent ne répond plus sur /health depuis 3 minutes (ou la sonde se tait, serveur arrêté ?). RUNBOOK, Un service tombe."
+      Namespace: IKAN/Exploitation
+      MetricName: ServiceDisponible
+      Dimensions:
+        - { Name: Service, Value: ikan-agent }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeIkanVeille:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-veille-indisponible
+      AlarmDescription: "ikan-veille ne répond plus sur /health depuis 3 minutes (ou la sonde se tait, serveur arrêté ?). RUNBOOK, Un service tombe."
+      Namespace: IKAN/Exploitation
+      MetricName: ServiceDisponible
+      Dimensions:
+        - { Name: Service, Value: ikan-veille }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeIkanClient:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-client-indisponible
+      AlarmDescription: "ikan-client ne répond plus sur /health depuis 3 minutes (ou la sonde se tait, serveur arrêté ?). RUNBOOK, Un service tombe."
+      Namespace: IKAN/Exploitation
+      MetricName: ServiceDisponible
+      Dimensions:
+        - { Name: Service, Value: ikan-client }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmePublicApp:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-public-app-injoignable
+      AlarmDescription: "Application injoignable par son adresse publique (DNS, certificat, nginx ou service) depuis 3 minutes. RUNBOOK, Un service tombe."
+      Namespace: IKAN/Exploitation
+      MetricName: ServiceDisponible
+      Dimensions:
+        - { Name: Service, Value: public:app }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeSauvegarde:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-sauvegarde-absente
+      AlarmDescription: "Aucune sauvegarde réussie depuis 13 heures (RPO de 12 h dépassé). docs/exploitation/sauvegardes.md"
+      Namespace: IKAN/Exploitation
+      MetricName: SauvegardeReussie
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 13
+      DatapointsToAlarm: 13
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeTestRestauration:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-test-restauration-echoue
+      AlarmDescription: "Le test mensuel de restauration a échoué. /var/backups/ikan/tests-restauration.log"
+      Namespace: IKAN/Exploitation
+      MetricName: RestaurationTesteeReussie
+      Statistic: Minimum
+      Period: 3600
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeCertificat:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-certificat-expire-bientot
+      AlarmDescription: "Le certificat HTTPS expire dans moins de 14 jours (renouvellement certbot en échec). RUNBOOK, Renouveler les certificats."
+      Namespace: IKAN/Exploitation
+      MetricName: JoursAvantExpirationCertificat
+      Dimensions:
+        - { Name: Domaine, Value: !Ref DomainePrincipal }
+      Statistic: Minimum
+      Period: 3600
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      ComparisonOperator: LessThanThreshold
+      Threshold: 14
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeErreursApplication:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-erreurs-repetees
+      AlarmDescription: "Au moins 10 erreurs (ERROR, CRITICAL, Traceback) en 5 minutes dans /ikan/production/services. RUNBOOK, Erreurs répétées."
+      Namespace: IKAN/Exploitation
+      MetricName: ErreursApplication
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 10
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeErreurs5xx:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-erreurs-5xx
+      AlarmDescription: "Au moins 10 réponses 5xx de nginx en 5 minutes, les utilisateurs voient des erreurs. RUNBOOK, Erreurs répétées."
+      Namespace: IKAN/Exploitation
+      MetricName: Erreurs5xx
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 10
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeDisque:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-disque-presque-plein
+      AlarmDescription: "Disque racine rempli à plus de 85 %. RUNBOOK, Disque plein."
+      Namespace: IKAN/Exploitation
+      MetricName: DisqueUtilisePourcent
+      Dimensions:
+        - { Name: path, Value: / }
+        - { Name: fstype, Value: !Ref TypeSystemeFichiers }
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 85
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+  AlarmeMemoire:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ikan-memoire-saturee
+      AlarmDescription: "Mémoire utilisée à plus de 90 % pendant 15 minutes. RUNBOOK, Un service tombe."
+      Namespace: IKAN/Exploitation
+      MetricName: MemoireUtiliseePourcent
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 90
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref SujetAlertes]
+      OKActions: [!Ref SujetAlertes]
+
+
+Outputs:
+  SujetAlertes:
+    Description: Sujet SNS des alertes (ajouter d'autres abonnés ici, par exemple une 2e adresse).
+    Value: !Ref SujetAlertes

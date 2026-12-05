@@ -1,0 +1,17 @@
+# Sonde de santé IKAN AI (scripts/ops/verifier-sante.sh) : /health de chaque service → CloudWatch. Déclenchée par ikan-sante.timer.
+[Unit]
+Description=IKAN AI - sonde de santé des services
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ec2-user/ikan/scripts/ops/verifier-sante.sh
+SyslogIdentifier=ikan-sante
+TimeoutStartSec=50s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectControlGroups=yes

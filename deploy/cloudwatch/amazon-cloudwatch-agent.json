@@ -1,0 +1,123 @@
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "root",
+    "omit_hostname": true
+  },
+  "metrics": {
+    "namespace": "IKAN/Exploitation",
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          {
+            "name": "mem_used_percent",
+            "rename": "MemoireUtiliseePourcent",
+            "unit": "Percent"
+          }
+        ],
+        "metrics_collection_interval": 60
+      },
+      "disk": {
+        "measurement": [
+          {
+            "name": "used_percent",
+            "rename": "DisqueUtilisePourcent",
+            "unit": "Percent"
+          }
+        ],
+        "resources": [
+          "/"
+        ],
+        "drop_device": true,
+        "metrics_collection_interval": 300
+      }
+    }
+  },
+  "logs": {
+    "force_flush_interval": 15,
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/ikan/ikan-api.log",
+            "log_group_name": "/ikan/production/services",
+            "log_stream_name": "ikan-api",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-agent.log",
+            "log_group_name": "/ikan/production/services",
+            "log_stream_name": "ikan-agent",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-veille.log",
+            "log_group_name": "/ikan/production/services",
+            "log_stream_name": "ikan-veille",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-client.log",
+            "log_group_name": "/ikan/production/services",
+            "log_stream_name": "ikan-client",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-api-demo.log",
+            "log_group_name": "/ikan/demo/services",
+            "log_stream_name": "ikan-api-demo",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-agent-demo.log",
+            "log_group_name": "/ikan/demo/services",
+            "log_stream_name": "ikan-agent-demo",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-demo-remise-a-zero.log",
+            "log_group_name": "/ikan/demo/services",
+            "log_stream_name": "ikan-demo-remise-a-zero",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-sauvegarde.log",
+            "log_group_name": "/ikan/production/exploitation",
+            "log_stream_name": "ikan-sauvegarde",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-test-restauration.log",
+            "log_group_name": "/ikan/production/exploitation",
+            "log_stream_name": "ikan-test-restauration",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/ikan-sante.log",
+            "log_group_name": "/ikan/production/exploitation",
+            "log_stream_name": "ikan-sante",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/ikan/deploiements.log",
+            "log_group_name": "/ikan/production/exploitation",
+            "log_stream_name": "deploiements",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/nginx/access.log",
+            "log_group_name": "/ikan/production/nginx",
+            "log_stream_name": "access",
+            "retention_in_days": -1
+          },
+          {
+            "file_path": "/var/log/nginx/error.log",
+            "log_group_name": "/ikan/production/nginx",
+            "log_stream_name": "error",
+            "retention_in_days": -1
+          }
+        ]
+      }
+    }
+  }
+}
