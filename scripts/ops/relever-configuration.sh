@@ -16,7 +16,8 @@ install -d -m 700 -o ec2-user "$SORTIE"
 masquer_nginx() { sed -E 's/((password|secret|token|key|auth)[^ ;]*[[:space:]]+)[^;]+;/\1«masqué»;/Ig'; }
 
 echo "== Système"
-{ cat /etc/os-release | grep -E '^(PRETTY_NAME|VERSION_ID)='; uname -r
+# set +e : un paquet absent, une crontab vide ou une minuterie désactivée sont des RÉSULTATS à noter, pas des erreurs.
+{ set +e; cat /etc/os-release | grep -E '^(PRETTY_NAME|VERSION_ID)='; uname -r
   echo "--- paquets"; rpm -q nginx python3.11 certbot rsyslog amazon-cloudwatch-agent dnf-automatic git 2>&1
   rpm -qa 'postgresql*' | sort
   echo "--- node (ec2-user)"; sudo -iu ec2-user bash -lc 'node --version 2>/dev/null; npm --version 2>/dev/null' || true
@@ -26,6 +27,7 @@ echo "== Système"
   echo "--- certificats"; certbot certificates 2>/dev/null | grep -E 'Certificate Name|Domains|Expiry' || true
   echo "--- ssh"; sshd -T 2>/dev/null | grep -E '^(passwordauthentication|permitrootlogin|pubkeyauthentication|kbdinteractiveauthentication) '
   echo "--- mises à jour automatiques"; systemctl is-enabled dnf-automatic.timer dnf-automatic-install.timer 2>&1
+  set -e
 } > "$SORTIE/systeme.txt" 2>&1
 
 echo "== Unités systemd ikan-* (valeurs des variables masquées)"
@@ -35,19 +37,19 @@ for u in $(systemctl list-unit-files 'ikan-*' --no-legend | awk '{print $1}'); d
   f="$(systemctl show "$u" -p EnvironmentFiles --value 2>/dev/null | awk '{print $1}')"
   if [ -n "$f" ] && [ -r "$f" ]; then
     { echo "# Fichier $f : NOMS des variables seulement (droits : $(stat -c '%U:%G %a' "$f"))"
-      grep -oE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$f" | sed -E 's/^[[:space:]]*(export[[:space:]]+)?//; s/=$//' | sort
+      grep -oE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$f" | sed -E 's/^[[:space:]]*(export[[:space:]]+)?//; s/=$//' | sort || true
     } > "$SORTIE/systemd/$u.variables"
   fi
 done
 
 echo "== nginx (lignes sensibles masquées)"
-nginx -T 2>/dev/null | masquer_nginx > "$SORTIE/nginx-complet.txt" || echo "nginx -T a échoué" > "$SORTIE/nginx-complet.txt"
+{ nginx -T 2>/dev/null || true; } | masquer_nginx > "$SORTIE/nginx-complet.txt" || echo "nginx -T a échoué" > "$SORTIE/nginx-complet.txt"
 
 echo "== Fichiers .env du dépôt (noms seulement)"
 for f in /home/ec2-user/ikan/apps/*/.env /home/ec2-user/ikan/apps/*/.env.* /home/ec2-user/ikan-demo/*.env; do
   [ -f "$f" ] || continue
   case "$f" in *.example|*.exemple) continue ;; esac
-  echo "# $f ($(stat -c '%U:%G %a' "$f"))"; grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' "$f" | sed 's/=$//' | sort
+  echo "# $f ($(stat -c '%U:%G %a' "$f"))"; grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' "$f" | sed 's/=$//' | sort || true
 done > "$SORTIE/fichiers-env-noms.txt" 2>/dev/null || true
 
 chown -R ec2-user "$SORTIE"; chmod -R go-rwx "$SORTIE"
