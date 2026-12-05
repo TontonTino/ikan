@@ -1,0 +1,205 @@
+id,note,texte,sentiment_attendu,criticite_attendue,difficultes,secteur
+A001,1,"pas de reseau depuis 3 jours a tanghin, on appelle le service client personne ne repond",negatif,critique,U F,telecom
+A002,2,"internet tro lent ds le quartier, le pass 1go fini en 2h c pas normal",negatif,elevee,A F,telecom
+A003,1,Ils nous fatiguent avec les coupures. Wallaye c'est gâté,negatif,elevee,L,telecom
+A004,5,"réseau correct maintenant, merci pour l'antenne de Saaba",positif,faible,,telecom
+A005,3,"le réseau va et vient, ça dépend des heures",neutre,moyenne,M,telecom
+A006,2,"connexion instable le soir, impossible de faire mes appels whatsapp",negatif,elevee,,telecom
+A007,1,"sa fait 1 semaine ke la 4G ne marche pa chez moi a Bobo, toujour pas de solution",negatif,critique,F U,telecom
+A008,4,"Bon réseau à Ouaga 2000, rien à dire",positif,faible,,telecom
+A009,5,"Le débit a vraiment augmenté, vous avez essayé",positif,faible,L,telecom
+A010,2,pk le reseau est toujours coupé kan il pleut ??,negatif,elevee,A F,telecom
+A011,1,Zéro réseau. Zéro.,negatif,elevee,C,telecom
+A012,3,"ça va un peu, mais à Pissy ça coupe encore",neutre,moyenne,M L,telecom
+A013,4,"Depuis la nouvelle antenne ça marche bien, juste un peu lent le week-end",positif,faible,M,telecom
+A014,2,la fibre installée il y a 2 semaines et déjà en panne,negatif,elevee,,telecom
+A015,1,"on m'a coupé internet alors que j'avais payé le forfait du mois, je veux être remboursé",negatif,critique,P,telecom
+A016,1,"mon credit a été debité 2 fois pour le meme pass, svp remboursez moi",negatif,critique,P A F,telecom
+A017,1,"j'ai envoyé 50 000 par orange money à un mauvais numéro, l'agence dit qu'elle ne peut rien faire",negatif,critique,P,telecom
+A018,2,les forfaits sont trop chers pour nous les étudiants,negatif,elevee,,telecom
+A019,4,"le nouveau pass jour est abordable, c'est bien",positif,faible,,telecom
+A020,1,"Transaction OM bloquée depuis hier, mon argent est perdu et personne ne répond",negatif,critique,P U,telecom
+A021,5,"retrait OM rapide, l'agent était poli",positif,faible,,telecom
+A022,3,le service OM marche mais les frais de retrait augmentent,neutre,moyenne,M,telecom
+A023,2,"on me debite des unites sans que je consomme, c koi ça",negatif,critique,P A F,telecom
+A024,1,ARNAQUE ! on prend mon crédit pour des services que j'ai jamais demandé,negatif,critique,P,telecom
+A025,4,bonus de recharge intéressant ce mois,positif,faible,,telecom
+A026,3,"je comprends pas bien les offres, trop de pass différents",neutre,moyenne,,telecom
+A027,1,"on m'a volé mon téléphone et la puce, l'agence m'a fait attendre 3h pour bloquer la ligne",negatif,critique,P,telecom
+A028,5,"Ma carte SIM a été remplacée en 10 minutes, merci beaucoup",positif,faible,,telecom
+A029,2,le code OM ne marche pas depuis que j'ai changé de puce,negatif,elevee,,telecom
+A030,1,"depuis 1 mois je reclame mon remboursement de 15000f, tjrs rien",negatif,critique,P U A F,telecom
+A031,1,"attente de 2h pour un simple duplicata de puce, c'est inadmissible",negatif,elevee,,telecom
+A032,2,"trop d'attente à l'agence, un seul guichet ouvert",negatif,elevee,,telecom
+A033,5,"Accueil chaleureux, la dame était très aimable",positif,faible,,telecom
+A034,4,personnel souriant et disponible,positif,faible,,telecom
+A035,1,"l'agent au guichet m'a parlé comme un enfant, manque de respect total",negatif,elevee,,telecom
+A036,3,accueil correct mais l'attente est longue,neutre,moyenne,M,telecom
+A037,2,le vigile laisse les gens doubler la file,negatif,elevee,,telecom
+A038,5,"Service rapide, je suis ressorti en 5 minutes. Barka !",positif,faible,L,telecom
+A039,4,"bon accueil, mais la clim ne marche pas",positif,moyenne,M,telecom
+A040,1,agence fermée à 15h alors que c'est écrit 17h sur la porte,negatif,elevee,,telecom
+A041,2,"on attend debout, pas de chaises, avec la chaleur c'est dur",negatif,elevee,,telecom
+A042,5,"a ni ce, vous avez bien travaillé",positif,faible,L,telecom
+A043,3,ça a pris du temps mais finalement mon problème est réglé,neutre,faible,M,telecom
+A044,4,"l'agent a pris le temps de m'expliquer, merci",positif,faible,,telecom
+A045,1,les agents bavardent au téléphone pendant qu'on attend,negatif,elevee,,telecom
+A046,2,"jai attendu 1h30 pr rien, le systeme était en panne",negatif,elevee,A F,telecom
+A047,5,"Très bon service, rien à redire",positif,faible,,telecom
+A048,4,rapide et efficace,positif,faible,C,telecom
+A049,3,RAS,neutre,faible,C A,telecom
+A050,5,top,positif,faible,C,telecom
+A051,1,nul,negatif,elevee,C,telecom
+A052,3,bof,neutre,moyenne,C,telecom
+A053,2,c long,negatif,moyenne,C A,telecom
+A054,4,ok,positif,faible,C,telecom
+A055,3,ça va,neutre,faible,C L,telecom
+A056,1,"Bravo, 3h d'attente, vraiment bravo",negatif,elevee,I,telecom
+A057,2,"super le réseau, je capte mieux en brousse",negatif,elevee,I,telecom
+A058,1,merci de m'avoir fait perdre ma journée,negatif,elevee,I,telecom
+A059,2,"génial, encore une coupure en plein appel important",negatif,elevee,I,telecom
+A060,1,Excellent service... pour faire attendre les clients,negatif,elevee,I,telecom
+A061,2,"parfait comme d'habitude, rien ne marche",negatif,elevee,I,telecom
+A062,4,"pas mal du tout, je suis satisfait",positif,faible,N,telecom
+A063,5,"aucun problème, tout s'est bien passé",positif,faible,N,telecom
+A064,2,le personnel n'est pas aimable,negatif,elevee,N,telecom
+A065,2,pas content du tout,negatif,elevee,N C,telecom
+A066,4,je n'ai rien à reprocher,positif,faible,N,telecom
+A067,1,"jamais satisfait avec vous, jamais",negatif,elevee,N,telecom
+A068,5,"pas de souci, merci",positif,faible,N,telecom
+A069,2,c pa bon du tt,negatif,elevee,N A F,telecom
+A070,3,pas terrible mais pas catastrophique non plus,neutre,moyenne,N M,telecom
+A071,4,le service n'est plus aussi lent qu'avant,positif,faible,N,telecom
+A072,2,on ne m'a pas expliqué pourquoi ma ligne est suspendue,negatif,elevee,N,telecom
+A073,5,Je ne regrette pas d'être venu,positif,faible,N,telecom
+A074,5,attente beaucoup trop longue et agent impoli,negatif,elevee,D,telecom
+A075,5,"on m'a débité deux fois, je veux mon argent",negatif,critique,D P,telecom
+A076,4,le réseau est nul dans mon quartier,negatif,elevee,D,telecom
+A077,5,toujours pas de réponse à ma réclamation depuis 2 semaines,negatif,elevee,D U,telecom
+A078,1,"très bon accueil, merci à toute l'équipe",positif,moyenne,D,telecom
+A079,1,"excellent service, rapide",positif,moyenne,D,telecom
+A080,4,"les frais OM c'est trop, vous exagérez",negatif,elevee,D L,telecom
+A081,2,"bien reçu, agents sympas",positif,moyenne,D,telecom
+A082,5,c'est gâté chez vous,negatif,elevee,D L,telecom
+A083,5,"personne ne décroche au 1213, c'est fatigant",negatif,elevee,D,telecom
+A084,1,"on a debité mon compte de 200 000 sans mon accord, je veux un remboursement immédiatement",negatif,critique,P U F,banque
+A085,1,carte bancaire avalée par le GAB et l'agence dit de revenir dans 2 semaines,negatif,critique,P,banque
+A086,2,le GAB est souvent vide le week-end,negatif,elevee,,banque
+A087,5,"Mon conseiller a traité mon dossier de prêt rapidement, merci",positif,faible,,banque
+A088,4,"Accueil professionnel, agence propre",positif,faible,,banque
+A089,3,"l'ouverture du compte a pris une semaine, c'est un peu long",neutre,moyenne,M,banque
+A090,1,"mon virement est perdu depuis 10 jours, personne ne sait où il est",negatif,critique,P U,banque
+A091,2,frais de tenue de compte trop élevés et pas expliqués,negatif,elevee,,banque
+A092,5,"Service client à l'écoute, problème résolu en 1 jour",positif,faible,,banque
+A093,1,j'ai été victime de fraude sur ma carte et la banque ne réagit pas,negatif,critique,P,banque
+A094,3,appli mobile pratique mais elle plante souvent,neutre,moyenne,M,banque
+A095,2,"le conseiller n'était pas là au rdv, perte de temps",negatif,elevee,A,banque
+A096,4,"bonne banque, je recommande",positif,faible,,banque
+A097,1,on m'a fait payer deux fois les frais de dossier,negatif,critique,P,banque
+A098,5,très satisfait de la rapidité du retrait,positif,faible,,banque
+A099,2,"la file est trop longue en fin de mois, ouvrez plus de guichets svp",negatif,elevee,A,banque
+A100,3,rien de spécial,neutre,faible,C,banque
+A101,1,le GAB a débité mon compte sans me donner les billets !!!,negatif,critique,P,banque
+A102,4,le nouveau guichet automatique est rapide,positif,faible,,banque
+A103,2,on m'a refusé un relevé sans explication,negatif,elevee,,banque
+A104,5,Agent compétent et courtois,positif,faible,,banque
+A105,1,"mon chéquier commandé il y a 2 mois, toujours pas arrivé",negatif,elevee,U,banque
+A106,3,"agence correcte, parking difficile",neutre,moyenne,M,banque
+A107,2,"jai perdu ma carte et le blocage a pris 2 jours, c dangereux",negatif,critique,P U A F,banque
+A108,4,le personnel est serviable,positif,faible,,banque
+A109,1,Ils ont fermé mon compte sans me prévenir. Honteux.,negatif,critique,,banque
+A110,5,Merci à la caissière pour sa patience,positif,faible,,banque
+A111,2,les intérêts du crédit ne sont pas ceux annoncés au départ,negatif,elevee,,banque
+A112,3,ça peut aller,neutre,faible,C L,banque
+A113,1,"sécurité zéro, un homme a été agressé devant le GAB hier soir",negatif,critique,P,banque
+A114,1,"j'ai trouvé un cheveu dans mon riz gras, et on m'a ri au nez",negatif,elevee,L,restauration
+A115,5,"le poulet bicyclette était délicieux, service rapide",positif,faible,L,restauration
+A116,2,"service lent, on a attendu 45 min pour un plat",negatif,elevee,,restauration
+A117,4,"bon tô, bonne sauce, prix correct",positif,faible,L,restauration
+A118,1,"intoxication après le repas d'hier, mon fils a été malade toute la nuit",negatif,critique,P,restauration
+A119,3,le plat était bon mais froid,neutre,moyenne,M,restauration
+A120,5,Cadre agréable et serveurs souriants,positif,faible,,restauration
+A121,2,on m'a facturé une boisson que je n'ai pas prise,negatif,elevee,P,restauration
+A122,4,"le jus de bissap est frais, ça fait du bien",positif,faible,L,restauration
+A123,1,"toilettes sales, salle pleine de mouches",negatif,elevee,,restauration
+A124,3,portions un peu petites pour le prix,neutre,moyenne,M,restauration
+A125,5,"le meilleur dèguè de Ouaga, franchement",positif,faible,L,restauration
+A126,2,la serveuse était désagréable et a renversé la sauce sur moi,negatif,elevee,,restauration
+A127,4,"bien mangé, merci",positif,faible,C,restauration
+A128,1,le gérant m'a insulté devant tout le monde,negatif,elevee,,restauration
+A129,3,"pas mal, sans plus",neutre,faible,N M,restauration
+A130,2,commande livrée avec 1h de retard et froide,negatif,elevee,,restauration
+A131,5,Excellent ! On reviendra,positif,faible,,restauration
+A132,1,"vs etes nul, mon probleme na jamai eté reglé",negatif,elevee,F A,telecom
+A133,5,tré bon servis merci bcp,positif,faible,F A,telecom
+A134,4,"bn acceuil, persnel gentil",positif,faible,F A,telecom
+A135,2,"lagence é tjr plein, on perd notre tps",negatif,elevee,F A,telecom
+A136,1,"on ma raquetté mon credi, remboursé moi vite",negatif,critique,F P U,telecom
+A137,5,mrc pr lacceuil c cool,positif,faible,F A,telecom
+A138,3,"c moyen, ya mieu",neutre,moyenne,F A,telecom
+A139,2,le gars du guichet é pa poli du tt,negatif,elevee,F A N L,telecom
+A140,4,satisfé du service,positif,faible,F,telecom
+A141,1,"probleme pa resolu dpuis 2 mois, jsui fatigué",negatif,critique,F A U,telecom
+A142,5,"vrmt rapide, jé aprecié",positif,faible,F A,telecom
+A143,2,"ils sont lents, sa enerve",negatif,elevee,F,telecom
+A144,4,"sa va, sa marche bien",positif,faible,F,telecom
+A145,1,kan on appelle le 1213 sa sonne dans le vide,negatif,elevee,F A,telecom
+A146,3,"jsp trop, c normal je pense",neutre,faible,A,telecom
+A147,5,"grave content, mrc",positif,faible,A L,telecom
+A148,5,"Laafi bala, tout est bien passé",positif,faible,L,telecom
+A149,4,"y a pas son deux, l'agent connait son travail",positif,faible,L N,telecom
+A150,1,"on est fatigués de vos histoires, c'est trop",negatif,elevee,L,telecom
+A151,2,faut pas fatiguer les gens comme ça avec les files,negatif,elevee,L N,telecom
+A152,5,ça c'est fort ! service impeccable,positif,faible,L,telecom
+A153,3,"on va faire comment, c'est comme ça",neutre,moyenne,L,telecom
+A154,4,ils ont essayé cette fois,positif,faible,L,telecom
+A155,1,"vous avez gâté mon affaire, ma ligne est bloquée",negatif,elevee,L,telecom
+A156,5,"on est ensemble, bonne continuation",positif,faible,L,telecom
+A157,2,c'est pas facile avec vous hein,negatif,elevee,L N,telecom
+A158,4,Barka wousgo pour l'aide,positif,faible,L,telecom
+A159,1,"ça c'est du n'importe quoi, on ne peut pas traiter les clients comme ça",negatif,elevee,L N,telecom
+A160,3,ça va aller,neutre,faible,L C,telecom
+A161,5,vraiment chapeau à l'équipe,positif,faible,L,telecom
+A162,2,"le réseau est devenu petit petit, ça coupe",negatif,elevee,L,telecom
+A163,1,y a rien qui marche ici,negatif,elevee,L,telecom
+A164,3,personnel gentil mais trop lent,neutre,moyenne,M,telecom
+A165,3,bon service mais cher,neutre,moyenne,M,telecom
+A166,4,"globalement bien, il faut juste plus de guichets",positif,moyenne,M,telecom
+A167,2,le problème a été réglé mais après 3 visites,negatif,moyenne,M,telecom
+A168,3,"accueil bien, réseau mauvais",neutre,moyenne,M,telecom
+A169,4,"rapide, mais la salle est sale",positif,moyenne,M,telecom
+A170,3,ni bien ni mal,neutre,faible,N M C,telecom
+A171,2,l'agent était gentil mais n'a pas pu résoudre mon problème,negatif,elevee,M N,telecom
+A172,3,il faudrait un guichet réservé aux personnes âgées,neutre,moyenne,,telecom
+A173,4,proposez des pass de nuit moins chers svp,neutre,faible,A,telecom
+A174,3,je suis venu pour un changement de puce,neutre,faible,,telecom
+A175,4,ajoutez un écran pour afficher les tickets,neutre,faible,,telecom
+A176,3,pouvez-vous ouvrir le samedi après-midi ?,neutre,moyenne,,banque
+A177,5,Une appli pour prendre ticket à distance serait top,positif,faible,,telecom
+A178,3,renseignement sur les offres entreprise,neutre,faible,,telecom
+A179,4,"merci, mais pensez à mettre de l'eau pour les clients qui attendent",positif,moyenne,M,telecom
+A180,2,"c'est urgent, ma ligne pro est suspendue et je ne peux pas travailler",negatif,critique,U P,telecom
+A181,1,"mon compte est bloqué depuis plusieurs jours, je ne peux pas payer l'école des enfants",negatif,critique,U P,banque
+A182,3,j'attends toujours pas mal de choses de vous,neutre,moyenne,,telecom
+A183,4,"agent très efficace, il a réglé le problème de sécurité de mon compte immédiatement",positif,faible,,banque
+A184,5,"j'ai perdu ma carte mais le blocage a été fait tout de suite, merci",positif,faible,,banque
+A185,5,"remboursement reçu rapidement, bravo",positif,faible,,telecom
+A186,4,"on m'a remboursé le pass débité par erreur, merci",positif,faible,,telecom
+A187,2,votre volume de clients est trop grand pour 2 guichets,negatif,elevee,,telecom
+A188,1,"le compteur de crédit affiche n'importe quoi, je paie pour rien",negatif,critique,P,telecom
+A189,2,promotion annoncée à la télé mais l'agence ne connait pas,negatif,elevee,,telecom
+A190,5,Le technicien est venu à l'heure et a tout réparé,positif,faible,,telecom
+A191,4,le wifi de l'agence est pratique pendant l'attente,positif,faible,,telecom
+A192,1,"ils ont donné ma puce à quelqu'un d'autre, tout mon OM est parti",negatif,critique,P,telecom
+A193,3,je reviendrai pour voir si ça s'améliore,neutre,moyenne,,telecom
+A194,2,la box internet chauffe et s'éteint toute seule,negatif,elevee,,telecom
+A195,5,Je suis client depuis 10 ans et toujours satisfait,positif,faible,,telecom
+A196,1,le technicien n'est jamais venu malgré 3 rendez-vous,negatif,elevee,N,telecom
+A197,4,c'est propre et bien organisé,positif,faible,,telecom
+A198,2,"on ne prend pas les billets abîmés, comment on fait ?",negatif,moyenne,N,banque
+A199,5,Je recommande vivement cette agence,positif,faible,,telecom
+A200,1,les prix ont doublé sans prévenir,negatif,elevee,,telecom
+A201,3,le délai est normal,neutre,faible,,banque
+A202,4,"pas de file aujourd'hui, c'était rapide",positif,faible,N,telecom
+A203,2,"l'agent ne parle pas mooré, ma mère n'a rien compris",negatif,elevee,N L,telecom
+A204,5,Un grand merci à [PRENOM] du guichet 2,positif,faible,,telecom
