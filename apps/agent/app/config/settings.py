@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # groq/compound-mini décommissionné par Groq le 21/09/2026 (404 en prod).
     # openai/gpt-oss-20b : accessible au plan gratuit, largement suffisant ici
     # (le LLM ne fait que rédiger à partir de données déjà extraites, jamais
-    # de raisonnement complexe — voir app/agent/qa_service.py).
+    # de raisonnement complexe — voir app/agent/qa_service/generation.py).
     GROQ_MODEL: str = "openai/gpt-oss-20b"
     # gpt-oss est un modèle à raisonnement : ses « reasoning tokens » sont décomptés de max_tokens. Vérifié par
     # appels réels : à max_tokens=600 et effort par défaut, finish_reason="length" avec réponse tronquée ou VIDE.

@@ -68,8 +68,10 @@ def _appels_json_dumps_non_filtres(fichier: Path) -> list[int]:
 def test_tout_json_envoye_au_llm_passe_par_pour_llm():
     """Garde-fou : tout futur json.dumps ajouté à un module qui construit des prompts
     doit filtrer les données personnelles."""
-    for nom in ("qa_service.py", "action_service.py"):
-        assert _appels_json_dumps_non_filtres(AGENT_DIR / nom) == [], f"json.dumps non filtré dans {nom}"
+    fichiers = [AGENT_DIR / "action_service.py", *sorted((AGENT_DIR / "qa_service").glob("*.py"))]
+    assert len(fichiers) > 2, "le paquet qa_service n'a pas été trouvé : le garde-fou ne vérifierait rien"
+    for fichier in fichiers:
+        assert _appels_json_dumps_non_filtres(fichier) == [], f"json.dumps non filtré dans {fichier.name}"
 
 
 def test_le_brouillon_d_action_n_envoie_pas_le_telephone():

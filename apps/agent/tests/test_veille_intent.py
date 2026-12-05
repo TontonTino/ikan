@@ -1,5 +1,6 @@
 from app.agent.intent_classifier import classifier_intention
 from app.agent import qa_service
+from app.agent.qa_service import repondre as qa_repondre
 from app.models.enums import UserRole
 
 from .conftest import token_for
@@ -71,7 +72,8 @@ def test_refus_veille_precede_les_requetes_metier_et_la_memoire(monkeypatch, org
         raise AssertionError("aucune requête métier ni lecture mémoire ne doit précéder le refus")
 
     monkeypatch.setattr(qa_service.queries, "verifier_agence_dans_organisation", _interdit)
-    monkeypatch.setattr(qa_service, "_charger_memoire", _interdit)
+    # Remplacée là où repondre_question la cherche (depuis le découpage de qa_service en paquet).
+    monkeypatch.setattr(qa_repondre, "_charger_memoire", _interdit)
     resultat = qa_service.repondre_question(
         None,
         orgs.a.org.id,
