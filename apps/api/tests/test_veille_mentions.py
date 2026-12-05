@@ -17,9 +17,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-veille-mentions-tests-0
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import veille
@@ -34,11 +32,12 @@ from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
 from app.services.ai import classification_service
 from app.services import veille_service
+from tests.base_de_test import creer_moteur_de_test
 
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[

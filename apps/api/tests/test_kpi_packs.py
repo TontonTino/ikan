@@ -27,9 +27,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-kpi-packs-tests-0123456
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import kpis
@@ -50,6 +48,7 @@ from app.services.kpi import packs
 from app.services.kpi.definitions import KPI_DEFINITIONS
 from app.services.kpi.engine import KPI_FUNCTIONS
 from app.services.secteurs import SECTEUR_CODES
+from tests.base_de_test import creer_moteur_de_test
 
 NOW = datetime.now(timezone.utc)
 
@@ -186,7 +185,7 @@ def _faux_calculateur(db, organisation_id, agence_id=None, jours=30) -> KPIResul
 
 @pytest.fixture()
 def ctx_packs():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     # Les KPI réels (CX Core, et pack banque pour l'organisation banque) sont aussi calculés
     # (pas seulement le faux KPI injecté) : toutes les tables qu'ils interrogent doivent
     # exister, même vides.

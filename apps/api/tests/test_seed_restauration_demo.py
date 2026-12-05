@@ -14,10 +14,9 @@ from types import SimpleNamespace
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-seed-restauration-0123456789")
 
 import pytest
-from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
+from app.api.v1.endpoints.kpis import lister_kpis
 from app.core.security import get_password_hash
 from app.db.session import Base
 from app.models.agence import Agence
@@ -36,11 +35,12 @@ from app.models.reponse_client import ReponseClient
 from app.models.utilisateur import Utilisateur
 from app.services.ai.sentiment import analyser_sentiment
 from app.services.kpi.packs_restauration import CLES_RESTAURATION
-from app.services.plan_catalog import PLAN_GRATUIT_ID, PLAN_PRO_ID
-from app.api.v1.endpoints.kpis import lister_kpis
+from app.services.plan_catalog import PLAN_PRO_ID
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import seed_restauration_demo as seed  # noqa: E402
+
+from tests.base_de_test import activer_cles_etrangeres, creer_moteur_de_test
 
 NOW = datetime.now(timezone.utc)
 CX_CORE = {
@@ -52,16 +52,15 @@ RESTO = {"RESTO_TAUX_TRAITEMENT_RECONTACTS", "RESTO_RISQUE_SILENCIEUX", "RESTO_R
 
 @pytest.fixture()
 def ctx(monkeypatch):
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
 
-    @event.listens_for(engine, "connect")
-    def _fk_on(dbapi_conn, _record):
-        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+    activer_cles_etrangeres(engine)  # SQLite : désactivées par défaut ; PostgreSQL : toujours actives
 
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     db = Session()
-    db.add_all([Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit"), Plan(id=PLAN_PRO_ID, code="pro", nom="Pro", ordre=3)])
+    # Le forfait Gratuit existe déjà dans toute base de test (conftest.py, invariant du modèle).
+    db.add(Plan(id=PLAN_PRO_ID, code="pro", nom="Pro", ordre=3))
     db.flush()
     autre = Organisation(id=uuid.uuid4(), nom="Autre organisation", active=True, secteur_code="banque", email_pro="autre@example.com")
     db.add(autre)

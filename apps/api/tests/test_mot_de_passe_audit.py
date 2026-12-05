@@ -13,9 +13,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-mot-de-passe-audit-0123
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import auth, utilisateurs
 from app.core.entetes_securite import installer_entetes_securite
@@ -26,16 +25,17 @@ from app.models.agence import Agence
 from app.models.enums import UserRole
 from app.models.journal_audit import JournalAudit
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
 from app.schemas.mot_de_passe import MESSAGE_MOT_DE_PASSE_IDENTIQUE
 from app.services import journal_audit as journal
+from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 ACTUEL = "Mot-de-passe-actuel-77"
 NOUVEAU = "Mot-de-passe-nouveau-88"
 PIEGE = "Piege-Secret-Ne-Doit-Jamais-Sortir-55"
 HACHAGE = get_password_hash(ACTUEL)              # un seul hachage argon2 (lent) pour tous les comptes
-PLAN = uuid.uuid4()
+PLAN = PLAN_GRATUIT_ID
 CODES_MDP = (journal.COMPTE_MOT_DE_PASSE_REINITIALISE, journal.COMPTE_MOT_DE_PASSE_MODIFIE)
 
 
@@ -46,8 +46,8 @@ def _ecriture_synchrone(monkeypatch):
 
 @pytest.fixture()
 def ctx():
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)  # jamais la vraie base
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -70,7 +70,6 @@ def ctx():
     app.dependency_overrides[get_db] = base
 
     db = Session()
-    db.add(Plan(id=PLAN, code="gratuit", nom="Gratuit"))
     org_p = Organisation(id=uuid.uuid4(), nom="Plateforme", active=True, plan_id=PLAN)
     org_x = Organisation(id=uuid.uuid4(), nom="Client X", active=True, plan_id=PLAN)
     org_y = Organisation(id=uuid.uuid4(), nom="Client Y", active=True, plan_id=PLAN)

@@ -39,6 +39,52 @@ serveur Linux et sur un poste Windows.
 pytest
 ```
 
+Par défaut, les tests utilisent **SQLite en mémoire** : rapide, rien à installer.
+
+### Tests sur PostgreSQL (comme en production)
+
+La production tourne sur PostgreSQL, et SQLite laisse passer ce que PostgreSQL refuse : clés étrangères non vérifiées par
+défaut, longueurs de texte ignorées, dates sans fuseau, types énumérés absents. La **même suite** s'exécute donc aussi sur
+PostgreSQL ; il suffit de définir `TEST_DATABASE_URL` :
+
+```bash
+# 1. Un PostgreSQL jetable (Docker), sur un port qui ne gêne pas une base de développement
+docker run --rm -d --name ikan-pg-test -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ikanai_test -p 55432:5432 postgres:16
+
+# 2. La suite complète sur PostgreSQL (Linux / macOS)
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/ikanai_test pytest
+#    … ou sous Windows (PowerShell)
+$env:TEST_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:55432/ikanai_test"; pytest
+
+# 3. Arrêter (le conteneur et ses données disparaissent)
+docker stop ikan-pg-test
+```
+
+Comment c'est isolé (`tests/base_de_test.py`) :
+
+- chaque test qui crée une base obtient un **schéma PostgreSQL neuf** (`test_<aléa>`), avec toutes les tables de l'API, et ce
+  schéma est **supprimé à la fin du test** ; les tests ne se voient pas entre eux ;
+- les tests `*_postgres.py` (migrations Alembic, contraintes propres à PostgreSQL) travaillent dans le schéma `public` de la
+  même base, ou dans une base dédiée qu'ils créent et suppriment ;
+- garde-fous : `TEST_DATABASE_URL` doit être **locale** (localhost / 127.0.0.1) et ne jamais viser la production (SD-02) ;
+- un schéma `test_…` laissé par une exécution interrompue est supprimé au lancement suivant.
+
+Écrire un test qui a besoin d'une base :
+
+- créer le moteur avec `creer_moteur_de_test()` (jamais `create_engine("sqlite…")` directement) ;
+- `activer_cles_etrangeres(moteur)` si le test s'appuie sur les clés étrangères (nécessaire sur SQLite, sans effet sur
+  PostgreSQL, qui les vérifie toujours) ;
+- des données **valides** : toute référence doit viser une ligne qui existe (`tests/fabriques.py`, ex. `responsable_cx(db, org)`
+  pour l'auteur d'une escalade). Le forfait « Gratuit », valeur par défaut d'une organisation, est présent dans toute base de
+  test, comme en production ;
+- `@sqlite_seulement("raison")` uniquement pour un test qui porte sur SQLite lui-même ; jamais pour masquer un échec.
+
+Limite à connaître : les bases de test sont créées depuis les **modèles** (`create_all`), pas depuis les migrations. Les objets
+créés uniquement par une migration (déclencheurs, fonctions SQL) n'y sont pas ; ils sont vérifiés par les tests `*_postgres.py`,
+qui appliquent les vraies migrations, et `test_schema_migrations_sync.py` contrôle que modèles et migrations restent alignés.
+
+En CI, deux jobs exécutent la suite : **API (pytest)** sur SQLite et **API (pytest, PostgreSQL)** sur un service PostgreSQL.
+
 ### Vérifier la synchronisation modèles SQLAlchemy <-> migrations Alembic
 
 `tests/test_schema_migrations_sync.py` compare le schéma déclaré par les modèles

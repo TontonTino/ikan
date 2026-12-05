@@ -17,9 +17,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-kpis-api-tests-01234567
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import kpis
@@ -35,8 +33,11 @@ from app.models.historique_issue import HistoriqueIssue
 from app.models.organisation import Organisation
 from app.models.plan import Plan
 from app.models.qr_code import QRCode
+from app.models.utilisateur import Utilisateur
 from app.services.kpi.definitions import KPI_DEFINITIONS
 from app.services.kpi.packs import COMMUNS, PACKS
+from tests.base_de_test import creer_moteur_de_test
+from tests.fabriques import responsable_cx
 
 NOW = datetime.now(timezone.utc)
 IL_Y_A_40_JOURS = NOW - timedelta(days=40)
@@ -44,12 +45,12 @@ IL_Y_A_40_JOURS = NOW - timedelta(days=40)
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[Plan.__table__, Organisation.__table__, Agence.__table__, QRCode.__table__,
                 Feedback.__table__, AnalyseIA.__table__, Issue.__table__, HistoriqueIssue.__table__, ActionCorrective.__table__,
-                IssueEscalation.__table__],
+                IssueEscalation.__table__, Utilisateur.__table__],
     )
     Session = sessionmaker(bind=engine)
     db = Session()
@@ -105,7 +106,7 @@ def ctx():
     db.flush()
     db.add(IssueEscalation(
         id=uuid4(), issue_id=issue_a.id, date_evenement=NOW, motif=IssueEscalationReason.SLA,
-        declenchee_par_id=uuid4(), declenchee_par_nom="CX A", declenchee_par_role=UserRole.CX_MANAGER,
+        declenchee_par_id=responsable_cx(db, org_a.id).id, declenchee_par_nom="CX A", declenchee_par_role=UserRole.CX_MANAGER,
         created_at=NOW,
     ))
 

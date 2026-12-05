@@ -43,6 +43,23 @@ def _creer_aussi_le_journal_d_audit(metadata, connection, **kw):
     JournalAudit.__table__.create(bind=connection, checkfirst=True)
 
 
+# Forfait « Gratuit » (invariant du modèle) : Organisation.plan_id vaut PLAN_GRATUIT_ID par défaut, et la production garantit
+# l'existence de ce forfait (migration 006, plan_bootstrap.appliquer_schema_plans). Chaque base de test le contient donc aussi,
+# avec les valeurs du catalogue de production, dès la création de la table `plans`. Sans cela, une organisation créée par un
+# test référence un forfait absent : SQLite l'accepte (clés étrangères non vérifiées), PostgreSQL le refuse, à juste titre.
+def _inserer_forfait_gratuit(table, connection, **kw):
+    from app.services.plan_catalog import PLANS
+
+    identifiant, nom, ordre, max_cx, max_agences, max_avis = PLANS["gratuit"]
+    connection.execute(table.insert().values(id=identifiant, code="gratuit", nom=nom, ordre=ordre, max_cx_managers=max_cx,
+                                             max_agences=max_agences, max_feedbacks_mois=max_avis))
+
+
+from app.models.plan import Plan as _Plan  # noqa: E402
+
+event.listen(_Plan.__table__, "after_create", _inserer_forfait_gratuit)
+
+
 @compiles(PG_UUID, "sqlite")
 def _uuid_en_texte_sur_sqlite(type_, compiler, **kw):
     """Les modèles déclarent postgresql.UUID, rendu « UUID » sur SQLite : un nom inconnu lui donne l'affinité NUMERIC, et un
@@ -61,3 +78,39 @@ def _compteurs_de_debit_vierges():
     limiteur.reinitialiser()
     yield
     limiteur.reinitialiser()
+
+
+# Tests sur PostgreSQL (tests/base_de_test.py) : si TEST_DATABASE_URL est défini, chaque base créée par un test vit dans son
+# propre schéma, supprimé à la fin du test. Sans TEST_DATABASE_URL (SQLite en mémoire), ces deux fixtures ne font rien.
+@pytest.fixture(scope="session", autouse=True)
+def _schemas_postgresql_orphelins_supprimes():
+    from tests import base_de_test
+
+    if base_de_test.SUR_POSTGRESQL:
+        base_de_test.verifier_base_postgresql_jetable()
+        base_de_test.supprimer_schemas_orphelins()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _bases_postgresql_du_test_supprimees():
+    yield
+    from tests import base_de_test
+
+    base_de_test.nettoyer_bases_du_test()
+
+
+@pytest.fixture(autouse=True)
+def _aucune_dependance_none_laissee_sur_l_application():
+    """Un test qui laisse `dependency_overrides[x] = None` sur l'application réelle fait planter les requêtes des tests suivants
+    (« None is not a callable object »), loin de sa cause. Ce contrôle désigne le test fautif lui-même."""
+    yield
+    import sys
+
+    module = sys.modules.get("app.main")
+    if module is not None:
+        fautives = [d for d, valeur in module.app.dependency_overrides.items() if valeur is None]
+        for dependance in fautives:  # nettoyées aussitôt : seul le test fautif échoue, pas tous ceux qui le suivent
+            del module.app.dependency_overrides[dependance]
+        noms = [getattr(d, "__name__", repr(d)) for d in fautives]
+        assert not noms, f"Ce test a laissé des dépendances remplacées par None sur app.main.app : {noms} (voir restaurer_dependance)"

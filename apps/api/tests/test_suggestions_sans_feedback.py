@@ -15,9 +15,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-suggestions-sans-feedba
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.api.v1.endpoints import agences, dashboard, feedbacks, qr_codes, suggestions
@@ -37,6 +35,7 @@ from app.models.suggestion import HistoriqueSuggestion, Suggestion
 from app.models.utilisateur import Utilisateur
 from app.services.kpi.engine import calculer_csat, calculer_feedback_volume
 from app.services.plan_service import utilisation_organisation
+from tests.base_de_test import activer_cles_etrangeres_session, creer_moteur_de_test
 
 ROUTE = "/api/v1/qr-codes/{}/suggestions"
 HOSTILE = '<script>alert("x")</script><img src=x onerror=alert(1)> & "guillemets" \'apostrophes\''
@@ -50,7 +49,7 @@ def ctx(monkeypatch):
     monkeypatch.setattr(settings, "RATE_LIMIT_FEEDBACK_PAR_QR", 0)
     monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 0)
 
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
 
     for table in Base.metadata.sorted_tables:
         try:
@@ -109,7 +108,7 @@ def ctx(monkeypatch):
     db.commit()
     # Clés étrangères actives APRÈS le jeu de données (les organisations de test n'ont pas de forfait en base) : la
     # cascade de suppression d'agence est ainsi réellement appliquée par SQLite.
-    db.connection().exec_driver_sql("PRAGMA foreign_keys=ON")
+    activer_cles_etrangeres_session(db)
     ids = SimpleNamespace(**{k: v.id for k, v in dict(users, a1=a1, a2=a2, b1=b1, off=off, org_a=org_a, org_b=org_b,
                                                       ancienne=ancienne).items()})
     db.close()

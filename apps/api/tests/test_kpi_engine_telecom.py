@@ -11,9 +11,7 @@ from datetime import datetime, timedelta, timezone
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-kpi-telecom-tests-0123456789")
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base
 from app.models.agence import Agence
@@ -27,22 +25,24 @@ from app.services.kpi.engine import (
     calculer_tel_recurrence_agence,
     calculer_tel_recurrence_hors_perimetre,
 )
+from tests.base_de_test import creer_moteur_de_test
 
 NOW = datetime.now(timezone.utc)
 
 
-def _issue(organisation_id, agence_id, categorie_id=None, recurrente=False, titre="Issue"):
+def _issue(organisation_id, agence_id, categorie_id=None, origine=None, titre="Issue"):
+    """`origine` : Issue réelle de la même organisation dont celle-ci est la récurrence (clé étrangère contrainte en base)."""
     return Issue(
         id=uuid.uuid4(), organisation_id=organisation_id, agence_id=agence_id, titre=titre,
         statut="ouverte", severite=CriticiteType.FAIBLE, necessite_action=False,
         premiere_detection=NOW, categorie_id=categorie_id,
-        issue_origine_id=uuid.uuid4() if recurrente else None,
+        issue_origine_id=origine.id if origine else None,
     )
 
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(engine, tables=[Plan.__table__, Organisation.__table__, Agence.__table__, Categorie.__table__, Issue.__table__])
     Session = sessionmaker(bind=engine)
     db = Session()
@@ -75,14 +75,16 @@ def ctx():
 
     # 11 Issues sur A1, dans la période, organisation_id=org_a :
     # 3 accueil (groupe agence), 1 recurrente
-    db.add(_issue(org_a.id, agence_a1.id, cat_accueil.id, recurrente=True, titre="accueil-1-recurrente"))
-    db.add(_issue(org_a.id, agence_a1.id, cat_accueil.id, titre="accueil-2"))
+    accueil_2 = _issue(org_a.id, agence_a1.id, cat_accueil.id, titre="accueil-2")
+    db.add(_issue(org_a.id, agence_a1.id, cat_accueil.id, origine=accueil_2, titre="accueil-1-recurrente"))
+    db.add(accueil_2)
     db.add(_issue(org_a.id, agence_a1.id, cat_accueil.id, titre="accueil-3"))
     # 2 service_client (groupe agence), 1 recurrente -> agence total=5, recurrentes=2
-    db.add(_issue(org_a.id, agence_a1.id, cat_service_client.id, recurrente=True, titre="sc-1-recurrente"))
-    db.add(_issue(org_a.id, agence_a1.id, cat_service_client.id, titre="sc-2"))
+    sc_2 = _issue(org_a.id, agence_a1.id, cat_service_client.id, titre="sc-2")
+    db.add(_issue(org_a.id, agence_a1.id, cat_service_client.id, origine=sc_2, titre="sc-1-recurrente"))
+    db.add(sc_2)
     # 1 forfaits (groupe mixte) — ne doit compter nulle part dans les KPI de récurrence
-    db.add(_issue(org_a.id, agence_a1.id, cat_forfaits.id, recurrente=True, titre="forfaits-mixte-exclue"))
+    db.add(_issue(org_a.id, agence_a1.id, cat_forfaits.id, origine=accueil_2, titre="forfaits-mixte-exclue"))
     # 2 internet + 1 facturation (groupe hors_agence) = 3, sous le seuil de 5
     db.add(_issue(org_a.id, agence_a1.id, cat_internet.id, titre="internet-1"))
     db.add(_issue(org_a.id, agence_a1.id, cat_internet.id, titre="internet-2"))
@@ -98,8 +100,9 @@ def ctx():
 
     # Org B : données totalement différentes, sert à l'isolation inter-organisation.
     cat_accueil_b = cat(agence_b.id, "accueil", "Accueil (B)")
-    for i in range(6):
-        db.add(_issue(org_b.id, agence_b.id, cat_accueil_b.id, recurrente=(i == 0), titre=f"b-accueil-{i}"))
+    issues_b = [_issue(org_b.id, agence_b.id, cat_accueil_b.id, titre=f"b-accueil-{i}") for i in range(1, 6)]
+    issues_b.insert(0, _issue(org_b.id, agence_b.id, cat_accueil_b.id, origine=issues_b[0], titre="b-accueil-0"))
+    db.add_all(issues_b)
 
     db.commit()
     return {

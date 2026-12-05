@@ -17,9 +17,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-demandes-contact-tests-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import feedbacks
@@ -36,13 +34,14 @@ from app.models.qr_code import QRCode
 from app.models.suggestion import Suggestion
 from app.models.system_settings import SystemSettings
 from app.models.utilisateur import Utilisateur
+from tests.base_de_test import creer_moteur_de_test
 
 NOW = datetime.now(timezone.utc)
 
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[Organisation.__table__, Agence.__table__, Utilisateur.__table__,
@@ -121,6 +120,14 @@ def ctx():
         "cx_b": SimpleNamespace(id=uuid4(), role=UserRole.CX_MANAGER, active=True, agence_id=None, organisation_id=ids.org_b, nom="B", prenom="CX"),
         "am_b": SimpleNamespace(id=uuid4(), role=UserRole.AGENCY_MANAGER, active=True, agence_id=ids.agence_b, organisation_id=ids.org_b, nom="B", prenom="AM"),
     }
+    # Ces comptes existent aussi en base, avec les mêmes identifiants : le traitement d'une demande enregistre son auteur
+    # (demandes_contact.traitee_par_id, clé étrangère vers utilisateurs), comme en production où l'utilisateur connecté existe.
+    s_comptes = Session()
+    for cle, u in users.items():
+        s_comptes.add(Utilisateur(id=u.id, organisation_id=u.organisation_id, agence_id=u.agence_id, nom=u.nom, prenom=u.prenom,
+                                  email=f"{cle}@test.invalid", mot_de_passe_hash="compte-de-test-sans-mot-de-passe", role=u.role, active=True))
+    s_comptes.commit()
+    s_comptes.close()
     client = TestClient(app)
 
     def call(user_key, method, path, **kw):

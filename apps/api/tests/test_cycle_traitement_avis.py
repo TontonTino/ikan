@@ -16,9 +16,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-cycle-traitement-012345
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.api.v1.endpoints import alertes, dashboard, feedbacks
@@ -39,6 +37,7 @@ from app.services.dashboard_helpers import (
     est_resolu,
     repartition_cycle,
 )
+from tests.base_de_test import creer_moteur_de_test
 
 # ── Définitions pures ──────────────────────────────────────────────────────────────────────────
 
@@ -90,7 +89,7 @@ def test_repartition_cycle_chaque_avis_compte_une_fois():
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

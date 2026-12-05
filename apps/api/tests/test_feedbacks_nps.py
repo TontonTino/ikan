@@ -16,9 +16,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jose import jwt
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import feedbacks
@@ -36,6 +34,7 @@ from app.models.organisation import Organisation
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
 from app.services.kpi.engine import calculer_nps
+from tests.base_de_test import creer_moteur_de_test
 
 NOW = datetime.now(timezone.utc)
 
@@ -44,7 +43,7 @@ NOW = datetime.now(timezone.utc)
 def ctx(monkeypatch):
     monkeypatch.setattr(feedbacks, "analyser_feedback", lambda feedback_id, db: None)
 
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[Organisation.__table__, Agence.__table__, Utilisateur.__table__,

@@ -19,9 +19,8 @@ sys.path.insert(0, os.path.join(RACINE_API, "scripts"))
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import creer_admin
 from app.api.v1.endpoints import auth
@@ -30,9 +29,8 @@ from app.db import session as session_module
 from app.db.session import Base, get_db
 from app.models.enums import UserRole
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 MDP = "Mot-de-passe-solide-42"
 EMAIL = "premier.admin@exemple.org"
@@ -42,7 +40,7 @@ CHEMIN_MAIN = os.path.join(RACINE_API, "app", "main.py")
 
 @pytest.fixture()
 def memoire(monkeypatch):
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    moteur = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -52,10 +50,9 @@ def memoire(monkeypatch):
     for module in (creer_admin, session_module):
         monkeypatch.setattr(module, "engine", moteur, raising=False)
         monkeypatch.setattr(module, "SessionLocal", fabrique, raising=False)
-    assert moteur.url.get_backend_name() == "sqlite"                  # jamais la vraie base
+    assert est_moteur_jetable(moteur)                  # jamais la vraie base
     assert creer_admin.SessionLocal is fabrique
     db = fabrique()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0))
     db.commit()
     db.close()
     return SimpleNamespace(engine=moteur, Session=fabrique)

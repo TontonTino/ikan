@@ -14,10 +14,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-kpi-tests-0123456789")
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base
 from app.models.agence import Agence
@@ -31,6 +29,7 @@ from app.models.historique_issue import HistoriqueIssue
 from app.models.organisation import Organisation
 from app.models.plan import Plan
 from app.models.qr_code import QRCode
+from app.models.utilisateur import Utilisateur
 from app.schemas.feedback import FeedbackCreate
 from app.services.kpi.engine import (
     calculer_critical_issue_rate,
@@ -49,6 +48,8 @@ from app.services.kpi.engine import (
     calculer_issue_recurrence_rate,
     calculer_escalation_rate,
 )
+from tests.base_de_test import creer_moteur_de_test
+from tests.fabriques import responsable_cx
 
 NOW = datetime.now(timezone.utc)
 
@@ -63,12 +64,12 @@ def _horloge_du_test():
 
 @pytest.fixture()
 def ctx():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine,
         tables=[Plan.__table__, Organisation.__table__, Agence.__table__, QRCode.__table__,
                 Feedback.__table__, AnalyseIA.__table__, Issue.__table__, HistoriqueIssue.__table__, ActionCorrective.__table__,
-                IssueEscalation.__table__],
+                IssueEscalation.__table__, Utilisateur.__table__],
     )
     Session = sessionmaker(bind=engine)
     db = Session()
@@ -126,7 +127,7 @@ def _issue(db, organisation_id, agence_id, statut="ouverte", severite=CriticiteT
 def _escalation(db, issue, date_evenement):
     event = IssueEscalation(
         id=uuid4(), issue_id=issue.id, date_evenement=date_evenement,
-        motif=IssueEscalationReason.AUTRE, declenchee_par_id=uuid4(),
+        motif=IssueEscalationReason.AUTRE, declenchee_par_id=responsable_cx(db, issue.organisation_id).id,
         declenchee_par_nom="CX Test", declenchee_par_role=UserRole.CX_MANAGER,
         created_at=date_evenement,
     )

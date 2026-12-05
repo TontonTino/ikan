@@ -12,9 +12,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-demo-publique-012345678
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import auth, organisations, utilisateurs
 from app.core import demo
@@ -25,9 +23,8 @@ from app.db.session import Base, get_db
 from app.models.agence import Agence
 from app.models.enums import UserRole
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 MDP = "Motdepasse-123"
 EMAIL_CX = "cx@demo.ikanai.bf"
@@ -44,8 +41,8 @@ def _configurer(monkeypatch, mode="oui", cx=EMAIL_CX, am=EMAIL_AM, base="sqlite+
 @pytest.fixture()
 def ctx(monkeypatch):
     _configurer(monkeypatch)
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"                  # jamais la vraie base
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)                  # jamais la vraie base
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -67,7 +64,6 @@ def ctx(monkeypatch):
     installer_erreurs_validation(app)
 
     db = Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0)); db.flush()
     org = Organisation(id=uuid.uuid4(), nom="Orange Burkina Faso (démo)", active=True)
     db.add(org); db.flush()
     ag = Agence(id=uuid.uuid4(), organisation_id=org.id, nom="Agence démo", ville="Ouagadougou", active=True, seuil_alerte=80)

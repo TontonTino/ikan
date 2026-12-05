@@ -20,9 +20,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-roles-matrix-0123456789
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints import feedbacks
 from app.core.rate_limit import limiteur
@@ -41,12 +40,11 @@ from app.models.enums import CriticiteType, PriorityLevel, SentimentType, UserRo
 from app.models.feedback import Feedback
 from app.models.issue import Issue
 from app.models.organisation import Organisation
-from app.models.plan import Plan
 from app.models.qr_code import QRCode
 from app.models.recommandation import Recommandation
 from app.models.suggestion import Suggestion
 from app.models.utilisateur import Utilisateur
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.base_de_test import creer_moteur_de_test, est_moteur_jetable
 
 def uid(nom: str) -> uuid.UUID:
     return uuid.uuid5(uuid.NAMESPACE_URL, f"ikan-matrice/{nom}")
@@ -214,8 +212,8 @@ PARAMETRES = {  # nom de paramètre de chemin -> objet réel de l'organisation A
 
 def construire_contexte(monkeypatch=None):
     """Base SQLite en mémoire NEUVE + objets de deux organisations, branchée sur le vrai routeur."""
-    moteur = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    assert moteur.url.get_backend_name() == "sqlite"           # jamais la vraie base
+    moteur = creer_moteur_de_test()
+    assert est_moteur_jetable(moteur)           # jamais la vraie base
     for table in Base.metadata.sorted_tables:
         try:
             table.create(moteur, checkfirst=True)
@@ -223,8 +221,6 @@ def construire_contexte(monkeypatch=None):
             pass
     Session = sessionmaker(bind=moteur)
     db = Session()
-    db.add(Plan(id=PLAN_GRATUIT_ID, code="gratuit", nom="Gratuit", ordre=0))
-    db.flush()
     db.add_all([Organisation(id=IDS["orgP"], nom="Plateforme", active=True),
                 Organisation(id=IDS["orgA"], nom="Orange Secret A", active=True, created_by_id=None),
                 Organisation(id=IDS["orgB"], nom="Banque Secrete B", active=True)])

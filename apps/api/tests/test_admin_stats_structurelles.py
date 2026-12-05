@@ -23,9 +23,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import dashboard
@@ -37,6 +35,7 @@ from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
 from app.schemas.dashboard import DashboardAdminStats, StatsAdminResponse
 from app.services.plan_catalog import PLANS
+from tests.base_de_test import creer_moteur_de_test
 
 # Mots interdits dans les NOMS de champs ET dans les libellés renvoyés.
 INTERDITS = re.compile(
@@ -66,7 +65,7 @@ CLES_AGENCE = {"id", "nom", "ville", "adresse", "active", "seuil_alerte"}
 @pytest.fixture()
 def client():
     """SQLite mémoire avec UNIQUEMENT les tables structurelles (pas de feedbacks, analyses, etc.)."""
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine, tables=[Plan.__table__, Organisation.__table__, Agence.__table__, Utilisateur.__table__]
     )
@@ -74,6 +73,8 @@ def client():
 
     db = Session()
     for code, (pid, nom, ordre, cx, ag, fb) in PLANS.items():
+        if code == "gratuit":
+            continue  # le forfait Gratuit existe déjà dans toute base de test (conftest.py, invariant du modèle)
         db.add(Plan(id=pid, code=code, nom=nom, ordre=ordre, max_cx_managers=cx, max_agences=ag, max_feedbacks_mois=fb))
     db.commit()
 

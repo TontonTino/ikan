@@ -3,9 +3,7 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.core.security import get_password_hash
@@ -17,9 +15,11 @@ from app.models.utilisateur import Utilisateur
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import verifier_mot_de_passe_demo as verif  # noqa: E402
 
+from tests.base_de_test import creer_moteur_de_test
+
 
 def _session():
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     for table in Base.metadata.sorted_tables:
         try:
             table.create(engine, checkfirst=True)

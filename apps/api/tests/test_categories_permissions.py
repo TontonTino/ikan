@@ -18,9 +18,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-for-categories-permissions-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_active_user
 from app.api.v1.endpoints import agences
@@ -31,6 +29,7 @@ from app.models.enums import UserRole
 from app.models.organisation import Organisation
 from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
+from tests.base_de_test import creer_moteur_de_test
 
 
 @pytest.fixture()
@@ -38,7 +37,7 @@ def ctx(monkeypatch):
     # Gate « forfait Starter+ » neutralisé : hors périmètre de ce test.
     monkeypatch.setattr(agences, "organisation_a_la_fonctionnalite", lambda *a, **kw: True)
 
-    engine = create_engine("sqlite+pysqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    engine = creer_moteur_de_test()
     Base.metadata.create_all(
         engine, tables=[Plan.__table__, Organisation.__table__, Agence.__table__, Utilisateur.__table__, Categorie.__table__]
     )

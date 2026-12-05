@@ -28,7 +28,7 @@ from app.models.feedback import Feedback
 from app.models.journal_audit import JournalAudit
 from app.models.qr_code import QRCode
 from app.services import journal_audit as journal
-
+from tests.base_de_test import restaurer_dependance
 from tests.test_alertes_episodes_postgres import application, donnees, en_parallele, lire, ouverts, pg  # noqa: F401  (même jeu de données, même base jetable)
 
 UTC = timezone.utc
@@ -143,7 +143,7 @@ def test_date_assignation_ecrite_en_utc_meme_si_la_session_postgres_n_est_pas_en
         r = appeler(app, "POST", f"/api/v1/feedbacks/{feedback_id}/prendre-en-charge", donnees["users"]["am_a0"])
         assert r.status_code == 200, r.text
     finally:
-        app.dependency_overrides[get_db] = precedent
+        restaurer_dependance(app, get_db, precedent)
         moteur_tokyo.dispose()
     with Session(pg) as s:
         ecrite = s.get(Feedback, feedback_id).date_assignation
