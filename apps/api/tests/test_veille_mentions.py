@@ -199,8 +199,7 @@ def test_classification_ikan_est_appelee_sans_note_et_persistee(ctx, monkeypatch
 
 
 def test_theme_de_repli_est_persiste_comme_absent(ctx, monkeypatch):
-    monkeypatch.setattr(classification_service, "_models_initialized", True)
-    monkeypatch.setattr(classification_service, "_transformers_available", False)
+    monkeypatch.setattr(classification_service, "_themes_charges", True)
     monkeypatch.setattr(classification_service, "THEME_LABELS", classification_service._load_labels())
 
     client = ctx.client_pour(UserRole.CX_MANAGER, ctx.cx_a, ctx.org_a)

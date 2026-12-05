@@ -1,7 +1,6 @@
 from pathlib import Path
 import logging
 import re
-import threading
 import unicodedata
 from typing import TypedDict, Optional
 
@@ -11,7 +10,6 @@ from app.models.enums import SentimentType
 logger = logging.getLogger(__name__)
 
 CURRENT_DIR = Path(__file__).resolve().parent
-MODEL_DIR = CURRENT_DIR / "model_theme_v2_fr"
 CONFIG_FILE = CURRENT_DIR / "categories.yaml"
 
 
@@ -132,14 +130,8 @@ def _fallback_classifier_theme(texte: str) -> tuple[str, float, bool]:
     return best_theme, max(0.6, confidence), True
 
 
-# Verrou pour le chargement paresseux thread-safe
-_init_lock = threading.Lock()
-_models_initialized = False
-_transformers_available = False
-
-sentiment_pipeline = None
-theme_tokenizer = None
-theme_model = None
+# Liste des 15 thèmes, chargée à la première classification (categories.yaml).
+_themes_charges = False
 THEME_LABELS: list[str] = []
 
 
@@ -164,44 +156,13 @@ def _load_labels() -> list[str]:
     ]
 
 
-def _ensure_models_loaded() -> None:
-    """Charge paresseusement les modèles Transformers lors de la première utilisation si activé explicitement."""
-    global _models_initialized, _transformers_available
-    global sentiment_pipeline, theme_tokenizer, theme_model, THEME_LABELS
-
-    if _models_initialized:
-        return
-
-    with _init_lock:
-        if _models_initialized:
-            return
-
+def _charger_themes() -> None:
+    """Charge une fois la liste des thèmes. Une affectation de liste est atomique : pas de verrou nécessaire, au pire
+    deux premiers appels simultanés lisent tous deux le même fichier."""
+    global _themes_charges, THEME_LABELS
+    if not _themes_charges:
         THEME_LABELS = _load_labels()
-        _transformers_available = False
-
-        # Sur serveurs avec mémoire limitée (ex: Render Free 512MB RAM),
-        # on désactive systématiquement le chargement de PyTorch / Transformers
-        import os
-        enable_torch = os.getenv("ENABLE_HEAVY_TORCH_MODEL", "false").lower() == "true"
-        if enable_torch:
-            try:
-                import torch
-                from transformers import AutoTokenizer, AutoModelForSequenceClassification
-
-                if MODEL_DIR.exists():
-                    logger.info(f"Chargement du modèle de classification thématique IKAN AI depuis {MODEL_DIR}...")
-                    theme_tokenizer = AutoTokenizer.from_pretrained(str(MODEL_DIR))
-                    theme_model = AutoModelForSequenceClassification.from_pretrained(str(MODEL_DIR))
-                    theme_model.eval()
-                    _transformers_available = True
-                    logger.info("Modèle local XLM-RoBERTa 15 catégories IKAN AI chargé avec succès.")
-            except Exception as e:
-                logger.info(f"Transformers local non initialisé ({e}). Bascule automatique sur moteur déterministe.")
-                _transformers_available = False
-        else:
-            logger.info("Moteur sémantique ultra-léger activé (< 60MB RAM). PyTorch désactivé pour Render Free Tier.")
-
-        _models_initialized = True
+        _themes_charges = True
 
 
 class ClassificationResult(TypedDict):
@@ -215,14 +176,14 @@ class ClassificationResult(TypedDict):
 def classify(text: str, note: Optional[int] = None) -> ClassificationResult:
     """
     Classifie le sentiment et le thème principal d'un retour utilisateur selon les 15 catégories IKAN AI.
-    Combine le modèle de Deep Learning XLM-RoBERTa et l'analyseur sémantique local pour une précision maximale.
+    Moteur déterministe : analyse lexicale du sentiment et mots-clés pour le thème (aucun modèle chargé).
 
     Args:
         text: le commentaire à analyser.
         note: note déclarée par le client (1-5), transmise à l'analyseur de sentiment
             comme filet de sécurité quand le lexique ne trouve presque aucun signal.
     """
-    _ensure_models_loaded()
+    _charger_themes()
 
     if not text or not text.strip():
         return {
@@ -241,49 +202,8 @@ def classify(text: str, note: Optional[int] = None) -> ClassificationResult:
         else "neutral"
     )
 
-    # 2. Détection de mots-clés sémantiques
-    kw_theme, kw_conf, kw_matched = _fallback_classifier_theme(text)
-
-    # 3. Inférence Deep Learning Transformers si le modèle local est disponible
-    model_theme = None
-    model_conf = 0.0
-
-    if _transformers_available and theme_tokenizer and theme_model:
-        try:
-            import torch
-            inputs = theme_tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
-            with torch.no_grad():
-                logits = theme_model(**inputs).logits
-                probabilities = torch.softmax(logits, dim=-1)[0]
-                theme_idx = logits.argmax().item()
-                model_conf = round(probabilities[theme_idx].item(), 3)
-
-            if theme_idx < len(THEME_LABELS):
-                model_theme = THEME_LABELS[theme_idx]
-        except Exception as e:
-            logger.debug(f"Inférence modèle Transformers ignorée : {e}")
-
-    # 4. Fusion intelligente (Hybrid Ensemble)
-    final_theme = "accueil"
-    final_conf = 0.5
-    final_theme_matched = False
-
-    if kw_conf >= 0.6:
-        final_theme = kw_theme
-        final_conf = max(kw_conf, model_conf)
-        final_theme_matched = kw_matched
-    elif model_theme and model_conf >= 0.65:
-        final_theme = model_theme
-        final_conf = model_conf
-        final_theme_matched = True
-    elif kw_theme:
-        final_theme = kw_theme
-        final_conf = kw_conf
-        final_theme_matched = kw_matched
-    elif model_theme:
-        final_theme = model_theme
-        final_conf = model_conf
-        final_theme_matched = True
+    # 2. Thème par mots-clés
+    final_theme, final_conf, final_theme_matched = _fallback_classifier_theme(text)
 
     # Garantir que le thème est strictement l'un des 15 thèmes
     if final_theme not in THEME_LABELS:
