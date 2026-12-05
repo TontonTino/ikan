@@ -38,6 +38,7 @@ from scraping_service.facebook.client import FacebookGraphClient
 from scraping_service.facebook.scraper import FacebookCollector
 from scraping_service.facebook.tokens import inspect_and_validate_page_token
 from scraping_service.services.bootstrap import bootstrap_default_page
+from scraping_service.version_deployee import version_deployee
 from scraping_service.services.sync import sync_all, sync_page
 from scraping_service.services.token_lifecycle import check_all_pages_tokens
 
@@ -207,6 +208,8 @@ async def health(
         "service": "IKAN AI - Service de Veille",
         "version": "2.0.0",
         "api_meta_version": settings.fb_api_version,
+        # Version déployée (commit), vérifiée par scripts/deployer-ec2.sh après chaque déploiement.
+        **version_deployee(),
     }
     if deep:
         await require_api_key(provided)

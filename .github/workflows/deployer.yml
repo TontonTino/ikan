@@ -3,10 +3,13 @@
 # Passe par AWS Systems Manager (SSM) : aucun port SSH à ouvrir sur Internet. GitHub demande à AWS d'exécuter
 # scripts/deployer-ec2.sh sur le serveur, puis affiche son compte rendu ici.
 #
-# Secrets à créer dans GitHub (Settings → Secrets and variables → Actions) :
-#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY  clés d'un utilisateur IAM limité à SSM (voir docs/deploiement-ec2.md)
+# Secrets à créer dans GitHub, environnement « production » (Settings → Environments → production → Environment secrets) :
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY  clés de l'utilisateur IAM github-deploiement (infra/aws/deploiement.yaml), limité à SSM
 #   AWS_REGION                                région du serveur, ex. eu-west-3
 #   EC2_INSTANCE_ID                           identifiant du serveur, ex. i-0abc123…
+# Variable facultative (Environment variables) : URL_SANTE_PUBLIQUE, ex. https://app.ikanai.bf/api/health → contrôle depuis Internet.
+#
+# Retour arrière : Actions → Déployer → Run workflow → « commit » = le hash à remettre en ligne (il doit appartenir à main).
 name: Déployer
 
 on:
@@ -14,7 +17,12 @@ on:
     workflows: [Tests]
     types: [completed]
     branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Retour arrière : commit de main à remettre en ligne (vide = dernière version de main)"
+        required: false
+        default: ""
 
 concurrency:
   group: deploiement-production
@@ -32,6 +40,29 @@ jobs:
     timeout-minutes: 30
     environment: production
     steps:
+      # Cause de l'échec du 24/11/2026 (« Input required and not supplied: aws-region ») : un secret manquant. Ce contrôle
+      # nomme précisément ce qui manque, sans jamais afficher une valeur.
+      - name: Contrôle de la configuration
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
+          COMMIT_CIBLE: ${{ inputs.commit }}
+        run: |
+          manquants=""
+          for nom in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION EC2_INSTANCE_ID; do
+            [ -n "${!nom}" ] || manquants="$manquants $nom"
+          done
+          if [ -n "$manquants" ]; then
+            echo "::error title=Secrets manquants::Créez dans Settings → Environments → production :$manquants (docs/deploiement-ec2.md, étape 3)."
+            exit 1
+          fi
+          [[ "$AWS_REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || { echo "::error::AWS_REGION n'a pas la forme d'une région (ex. eu-west-3)."; exit 1; }
+          [[ "$EC2_INSTANCE_ID" =~ ^i-[0-9a-f]{8,17}$ ]] || { echo "::error::EC2_INSTANCE_ID n'a pas la forme i-0123456789abcdef0."; exit 1; }
+          [ -z "$COMMIT_CIBLE" ] || [[ "$COMMIT_CIBLE" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::« commit » doit être un hash hexadécimal (7 à 40 caractères)."; exit 1; }
+          echo "Configuration complète."
+
       - name: Accès AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -43,9 +74,16 @@ jobs:
         id: envoi
         env:
           INSTANCE: ${{ secrets.EC2_INSTANCE_ID }}
+          COMMIT_CIBLE: ${{ inputs.commit }}
+          ACTEUR: ${{ github.actor }}
         run: |
+          # Valeurs déjà validées (étape précédente, et de nouveau par le script) : aucune injection possible dans la commande.
+          [[ "$ACTEUR" =~ ^[A-Za-z0-9-]{1,39}(\[bot\])?$ ]] || { echo "::error::nom d'acteur GitHub inattendu"; exit 1; }
+          acteur="${ACTEUR//[\[\]]/}"
+          execution="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          variables="IKAN_DEPLOYE_PAR=github-actions:$acteur IKAN_EXECUTION=$execution IKAN_COMMIT_CIBLE=$COMMIT_CIBLE"
           # Toujours la dernière version du script (lue dans origin/main), exécutée en tant que ec2-user.
-          commande='sudo -iu ec2-user bash -c "git -C /home/ec2-user/ikan fetch --quiet origin main && git -C /home/ec2-user/ikan show origin/main:scripts/deployer-ec2.sh > /tmp/deployer-ec2.sh && bash /tmp/deployer-ec2.sh"'
+          commande="sudo -iu ec2-user env $variables bash -c 'git -C /home/ec2-user/ikan fetch --quiet origin main && git -C /home/ec2-user/ikan show origin/main:scripts/deployer-ec2.sh > /tmp/deployer-ec2.sh && bash /tmp/deployer-ec2.sh'"
           jq -n --arg c "$commande" '{commands: [$c], executionTimeout: ["1500"]}' > parametres.json
           id=$(aws ssm send-command \
             --instance-ids "$INSTANCE" \
@@ -70,3 +108,27 @@ jobs:
           [ -z "$erreurs" ] || { echo "---- erreurs"; echo "$erreurs"; }
           echo "État : $etat"
           [ "$etat" = "Success" ]
+
+      - name: Vérifier la version en ligne depuis Internet
+        if: vars.URL_SANTE_PUBLIQUE != ''
+        env:
+          URL: ${{ vars.URL_SANTE_PUBLIQUE }}
+          COMMIT_CIBLE: ${{ inputs.commit }}
+        run: |
+          attendu="${COMMIT_CIBLE:-$GITHUB_SHA}"; attendu="${attendu::7}"
+          en_ligne="$(curl -sf -m 10 "$URL" | jq -r '.commit // empty')"
+          echo "En ligne : ${en_ligne:-aucune réponse} ; attendu : $attendu"
+          [ "$en_ligne" = "$attendu" ]
+
+      - name: Résumé (traçabilité)
+        if: always()
+        env:
+          COMMIT_CIBLE: ${{ inputs.commit }}
+        run: |
+          {
+            echo "### Déploiement ${{ job.status == 'success' && 'réussi' || 'en échec' }}"
+            echo "| | |"; echo "|---|---|"
+            echo "| Commit | \`${COMMIT_CIBLE:-${GITHUB_SHA::7}}\` ${COMMIT_CIBLE:+(retour arrière)} |"
+            echo "| Par | @$GITHUB_ACTOR (${{ github.event_name }}) |"
+            echo "| Quand | $(date -u '+%d/%m/%Y %H:%M UTC') |"
+          } >> "$GITHUB_STEP_SUMMARY"

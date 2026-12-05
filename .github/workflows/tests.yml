@@ -94,3 +94,19 @@ jobs:
         with: { python-version: "3.11", cache: pip, cache-dependency-path: apps/veille/requirements.txt }
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q -p no:cacheprovider
+
+  exploitation:
+    name: Scripts d'exploitation (shellcheck, tests, CloudFormation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # shellcheck est préinstallé sur ubuntu-latest ; cfn-lint valide les modèles infra/aws/*.yaml.
+      - name: shellcheck
+        run: |
+          dossiers=(scripts); [ -d deploy ] && dossiers+=(deploy)
+          find "${dossiers[@]}" -name '*.sh' -print0 | xargs -0 -r shellcheck -x -s bash
+      - name: Tests du script de déploiement (déploiement, version, retour arrière)
+        run: bash scripts/tests/test-deployer-ec2.sh
+      - name: Modèles CloudFormation
+        run: |
+          if compgen -G "infra/aws/*.yaml" > /dev/null; then pip install --quiet cfn-lint && cfn-lint infra/aws/*.yaml; else echo "aucun modèle"; fi

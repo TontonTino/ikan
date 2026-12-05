@@ -13,6 +13,7 @@ from app.core.body_limit import LimiteCorpsPublic
 from app.core.cors import appliquer_cors
 from app.core.csrf import ProtectionCSRF
 from app.core.garde_production import refuser_si_production
+from app.core.version_deployee import version_deployee
 from app.core.entetes_securite import installer_entetes_securite
 from app.core.erreurs_validation import installer_erreurs_validation
 from app.core.journal_acces import installer_journal_acces
@@ -176,4 +177,5 @@ def root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    # Version déployée (commit) : on sait toujours ce qui est en ligne (scripts/deployer-ec2.sh la vérifie après chaque déploiement).
+    return {"status": "ok", "service": "ikan-api", **version_deployee()}

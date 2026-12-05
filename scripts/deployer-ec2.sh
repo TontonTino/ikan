@@ -9,7 +9,13 @@
 #   2. met à jour les dépendances Python (API, YAM, veille) et applique les migrations (API, YAM) ;
 #   3. construit le formulaire client et le dashboard ;
 #   4. publie le dashboard dans /var/www/ikan-dashboard (la version précédente reste dans ikan-dashboard.precedent) ;
-#   5. relance les services systemd et vérifie qu'ils répondent.
+#   5. relance les services systemd et vérifie que chacun répond sur /health AVEC le commit attendu.
+#
+# Traçabilité : la version déployée (commit, date, auteur, exécution GitHub) est écrite dans .ikan-version.json (lue par chaque
+# /health et par /version.json du dashboard) et ajoutée à /var/log/ikan/deploiements.log.
+#
+# Retour arrière (RUNBOOK, « Revenir en arrière ») : IKAN_COMMIT_CIBLE=<commit> déploie un commit DÉJÀ passé par main (PR + tests),
+# en sautant les migrations (jamais annulées automatiquement). Depuis GitHub : Actions → Déployer → Run workflow → champ « commit ».
 #
 # Secrets : aucun ici. Les builds lisent les fichiers .env déjà présents sur le serveur
 # (apps/client/.env*, apps/dashboard/.env.production) ; les services gardent leur configuration systemd.
@@ -28,12 +34,28 @@ SERVICES_PYTHON=(api agent veille)          # dossiers apps/<nom>, chacun avec s
 SERVICES_SYSTEMD=(ikan-api ikan-agent ikan-veille ikan-client)
 DOSSIER_DEMO="${IKAN_DOSSIER_DEMO:-/home/ec2-user/ikan-demo}"
 DOSSIER_DASHBOARD_DEMO="${IKAN_DOSSIER_DASHBOARD_DEMO:-/var/www/ikan-demo-dashboard}"
+COMMIT_CIBLE="${IKAN_COMMIT_CIBLE:-}"                      # vide : dernier commit de main ; sinon retour arrière
+DEPLOYE_PAR="${IKAN_DEPLOYE_PAR:-manuel:$(id -un)}"
+EXECUTION="${IKAN_EXECUTION:-}"
+JOURNAL_DEPLOIEMENTS="${IKAN_JOURNAL_DEPLOIEMENTS:-/var/log/ikan/deploiements.log}"
 DEMO=0
 if systemctl cat ikan-api-demo >/dev/null 2>&1; then DEMO=1; SERVICES_SYSTEMD+=(ikan-api-demo ikan-agent-demo); fi
 
 etape() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 echec() { printf '\n\033[31mÉCHEC : %s\033[0m\n' "$*" >&2; exit 1; }
 trap 'echec "ligne $LINENO : « $BASH_COMMAND »"' ERR
+
+# Valeurs venues de l'extérieur (GitHub) : format strict, sinon refus (elles finissent dans un fichier JSON et un journal).
+[ -z "$COMMIT_CIBLE" ] || [[ "$COMMIT_CIBLE" =~ ^[0-9a-f]{7,40}$ ]] || echec "IKAN_COMMIT_CIBLE invalide (attendu : hash hexadécimal de 7 à 40 caractères)."
+[[ "$DEPLOYE_PAR" =~ ^[A-Za-z0-9:._@-]{1,100}$ ]] || echec "IKAN_DEPLOYE_PAR invalide."
+[ -z "$EXECUTION" ] || [[ "$EXECUTION" =~ ^https://github\.com/[A-Za-z0-9_./-]{1,200}$ ]] || echec "IKAN_EXECUTION invalide."
+
+# Inscrit une ligne dans le journal des déploiements (qui, quand, quel commit, résultat). Ne bloque jamais le déploiement.
+journaliser() {
+  sudo install -d -m 755 "$(dirname "$JOURNAL_DEPLOIEMENTS")" 2>/dev/null || true
+  printf '%s %s %s→%s par=%s %s\n' "$(date -u +%FT%TZ)" "$1" "${AVANT:-?}" "${APRES:-?}" "$DEPLOYE_PAR" "${EXECUTION:-}" \
+    | sudo tee -a "$JOURNAL_DEPLOIEMENTS" >/dev/null 2>&1 || true
+}
 
 # Node vient de nvm sur ce serveur : on le charge pour une session non interactive (SSM, SSH sans terminal).
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
@@ -43,18 +65,34 @@ command -v node >/dev/null || echec "node introuvable (nvm non chargé ?)"
 
 cd "$RACINE"
 
-etape "1/5 Code : dernière version de $BRANCHE"
+if [ -n "$COMMIT_CIBLE" ]; then etape "1/5 Code : RETOUR ARRIÈRE vers $COMMIT_CIBLE"; else etape "1/5 Code : dernière version de $BRANCHE"; fi
 if ! git diff --quiet || ! git diff --cached --quiet; then
   git status --short
   echec "des fichiers suivis par git ont été modifiés sur le serveur : rien n'est déployé (voir la liste ci-dessus)."
 fi
 AVANT="$(git rev-parse --short HEAD)"
 git fetch --quiet origin "$BRANCHE"
-git checkout --quiet "$BRANCHE"
-git merge --ff-only --quiet "origin/$BRANCHE"
+if [ -n "$COMMIT_CIBLE" ]; then
+  # Seul un commit déjà présent dans main (donc relu et testé) peut être remis en ligne.
+  git merge-base --is-ancestor "$COMMIT_CIBLE" "origin/$BRANCHE" 2>/dev/null \
+    || echec "le commit $COMMIT_CIBLE n'appartient pas à l'historique de $BRANCHE : refusé."
+  git checkout --quiet --detach "$COMMIT_CIBLE"
+else
+  git checkout --quiet "$BRANCHE"
+  git merge --ff-only --quiet "origin/$BRANCHE"
+fi
 APRES="$(git rev-parse --short HEAD)"
-echo "Version : $AVANT → $APRES"
-git log --oneline "$AVANT..$APRES" | head -20 || true
+APRES_COMPLET="$(git rev-parse HEAD)"
+echo "Version : $AVANT → $APRES (par $DEPLOYE_PAR)"
+git log --oneline "$AVANT..$APRES" 2>/dev/null | head -20 || true
+trap 'journaliser ÉCHEC; echec "ligne $LINENO : « $BASH_COMMAND »"' ERR
+
+# Version déployée, lue par chaque /health au redémarrage (fichier ignoré par git, écrit d'un coup).
+DEPLOYE_LE="$(date -u +%FT%TZ)"
+printf '{"commit": "%s", "deploye_le": "%s", "deploye_par": "%s", "execution": "%s", "retour_arriere": %s}\n' \
+  "$APRES_COMPLET" "$DEPLOYE_LE" "$DEPLOYE_PAR" "$EXECUTION" "$([ -n "$COMMIT_CIBLE" ] && echo true || echo false)" \
+  > "$RACINE/.ikan-version.json.nouveau"
+mv "$RACINE/.ikan-version.json.nouveau" "$RACINE/.ikan-version.json"
 
 etape "2/5 Python : dépendances et migrations"
 for app in "${SERVICES_PYTHON[@]}"; do
@@ -62,7 +100,10 @@ for app in "${SERVICES_PYTHON[@]}"; do
   [ -x "$venv/bin/pip" ] || echec "environnement Python manquant : $venv"
   echo "-- $app"
   "$venv/bin/pip" install --quiet --disable-pip-version-check -r "$RACINE/apps/$app/requirements.txt"
-  if [ -f "$RACINE/apps/$app/alembic.ini" ]; then
+  if [ -n "$COMMIT_CIBLE" ] && [ -f "$RACINE/apps/$app/alembic.ini" ]; then
+    echo "   retour arrière : migrations NON appliquées (et jamais annulées automatiquement). Le schéma de la base reste celui"
+    echo "   de la version la plus récente : vérifiez que l'ancien code le supporte (RUNBOOK, « Revenir en arrière »)."
+  elif [ -f "$RACINE/apps/$app/alembic.ini" ]; then
     # Même configuration que le service (APP_ENV=production, DATABASE_URL…) : on la lit dans son unité systemd,
     # sans jamais l'afficher. Le démarrage de l'API applique aussi la garde de production avec APP_ENV.
     unite="ikan-$app"
@@ -87,7 +128,7 @@ for app in "${SERVICES_PYTHON[@]}"; do
   fi
 done
 
-if [ "$DEMO" -eq 1 ]; then
+if [ "$DEMO" -eq 1 ] && [ -z "$COMMIT_CIBLE" ]; then
   # Démonstration : mêmes migrations, sur SA base (configuration lue sans exécution ni affichage, comme ci-dessus).
   for app in api agent; do
     echo "-- $app (démonstration)"
@@ -132,6 +173,8 @@ NOUVEAU="${DOSSIER_DASHBOARD}.nouveau"
 # Copie complète à côté, puis échange des dossiers : jamais de site à moitié copié (pas besoin de rsync).
 sudo rm -rf "$NOUVEAU" "$PRECEDENT"
 sudo cp -r "$RACINE/apps/dashboard/dist" "$NOUVEAU"
+# Version publique du dashboard (commit court et date seulement) : https://app.ikanai.bf/version.json
+printf '{"commit": "%s", "deploye_le": "%s"}\n' "$APRES" "$DEPLOYE_LE" | sudo tee "$NOUVEAU/version.json" >/dev/null
 sudo chmod -R a+rX "$NOUVEAU"
 if [ -d "$DOSSIER_DASHBOARD" ]; then sudo mv "$DOSSIER_DASHBOARD" "$PRECEDENT"; fi
 sudo mv "$NOUVEAU" "$DOSSIER_DASHBOARD"
@@ -139,30 +182,60 @@ echo "Version précédente gardée dans $PRECEDENT"
 if [ "$DEMO" -eq 1 ]; then
   sudo rm -rf "${DOSSIER_DASHBOARD_DEMO}.nouveau"
   sudo cp -r "$RACINE/apps/dashboard/dist-demo" "${DOSSIER_DASHBOARD_DEMO}.nouveau"
+  printf '{"commit": "%s", "deploye_le": "%s"}\n' "$APRES" "$DEPLOYE_LE" | sudo tee "${DOSSIER_DASHBOARD_DEMO}.nouveau/version.json" >/dev/null
   sudo chmod -R a+rX "${DOSSIER_DASHBOARD_DEMO}.nouveau"
   sudo rm -rf "$DOSSIER_DASHBOARD_DEMO" && sudo mv "${DOSSIER_DASHBOARD_DEMO}.nouveau" "$DOSSIER_DASHBOARD_DEMO"
   echo "Dashboard de démonstration publié dans $DOSSIER_DASHBOARD_DEMO"
 fi
 
-etape "5/5 Services : redémarrage et vérification"
+etape "5/5 Services : redémarrage et vérification de la version en ligne"
+# Port d'écoute d'un service : option --port de ExecStart, sinon variable PORT de sa configuration.
+port_du_service() {
+  local p
+  p="$(systemctl show "$1" -p ExecStart --value | grep -oE -- '--port[ =][0-9]+' | grep -oE '[0-9]+' | head -1 || true)"
+  [ -n "$p" ] || p="$(systemctl show "$1" -p Environment --value | tr ' ' '\n' | sed -n 's/^PORT=//p' | head -1)"
+  if [ -z "$p" ]; then
+    local f; f="$(systemctl show "$1" -p EnvironmentFiles --value 2>/dev/null | awk '{print $1}')"
+    [ -n "$f" ] && [ -r "$f" ] && p="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?PORT=["'"'"']?([0-9]+).*/\2/p' "$f" | head -1)"
+  fi
+  printf '%s' "$p"
+}
 sudo systemctl restart "${SERVICES_SYSTEMD[@]}"
-sleep 6
 probleme=0
 for s in "${SERVICES_SYSTEMD[@]}"; do
-  if systemctl is-active --quiet "$s"; then
-    port="$(systemctl show "$s" -p ExecStart --value | grep -oE -- '--port[ =][0-9]+' | grep -oE '[0-9]+' | head -1 || true)"
+  port="$(port_du_service "$s")"
+  commit=""
+  for _ in $(seq 1 15); do                                  # jusqu'à 30 s pour démarrer
     if [ -n "$port" ]; then
-      code="$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://127.0.0.1:$port/" || echo 000)"
-      echo "ok   $s (port $port, HTTP $code)"
-      [ "$code" = "000" ] && probleme=1
-    else
-      echo "ok   $s"
+      # « absent » : le service répond mais n'expose pas encore sa version (commit antérieur à cette fonction, retour arrière).
+      commit="$(curl -sf -m 5 "http://127.0.0.1:$port/health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit") or "absent")' 2>/dev/null || true)"
+      [ "$commit" = "$APRES" ] && break
+      [ -n "$COMMIT_CIBLE" ] && [ "$commit" = "absent" ] && break
+    elif systemctl is-active --quiet "$s"; then
+      break
     fi
+    sleep 2
+  done
+  if ! systemctl is-active --quiet "$s"; then
+    echo "KO   $s (arrêté)"; sudo journalctl -u "$s" -n 20 --no-pager || true; probleme=1
+  elif [ -z "$port" ]; then
+    echo "ok   $s (actif ; port inconnu, version non vérifiée)"
+  elif [ "$commit" = "$APRES" ]; then
+    echo "ok   $s (port $port, /health → commit $commit)"
+  elif [ -n "$COMMIT_CIBLE" ] && [ "$commit" = "absent" ]; then
+    echo "ok   $s (port $port, répond ; ce commit ancien n'affiche pas encore sa version)"
   else
-    echo "KO   $s"; sudo journalctl -u "$s" -n 20 --no-pager || true
-    probleme=1
+    echo "KO   $s (port $port, /health → commit « ${commit:-sans réponse} », attendu $APRES)"; sudo journalctl -u "$s" -n 20 --no-pager || true; probleme=1
   fi
 done
-[ "$probleme" -eq 0 ] || echec "au moins un service ne répond pas (journal ci-dessus). Version précédente du code : $AVANT"
+en_ligne="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit",""))' "$DOSSIER_DASHBOARD/version.json" 2>/dev/null || true)"
+if [ "$en_ligne" = "$APRES" ]; then echo "ok   dashboard ($DOSSIER_DASHBOARD/version.json → commit $en_ligne)"; else echo "KO   dashboard (version.json → « $en_ligne »)"; probleme=1; fi
 
-printf '\n\033[32mDéploiement terminé : %s → %s\033[0m\n' "$AVANT" "$APRES"
+if [ "$probleme" -ne 0 ]; then
+  journaliser ÉCHEC
+  echec "au moins un service ne répond pas avec la bonne version (journal ci-dessus). Version précédente : $AVANT.
+Retour arrière : GitHub → Actions → Déployer → Run workflow, commit = $AVANT   (ou sur le serveur : IKAN_COMMIT_CIBLE=$AVANT bash $RACINE/scripts/deployer-ec2.sh)"
+fi
+
+journaliser RÉUSSI
+printf '\n\033[32mDéploiement terminé : %s → %s (par %s)\033[0m\n' "$AVANT" "$APRES" "$DEPLOYE_PAR"

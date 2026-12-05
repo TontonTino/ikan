@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.endpoints import agent_router, webhook_router
 from app.config.garde_production import refuser_si_production
 from app.config.settings import settings
+from app.config.version_deployee import version_deployee
 
 # Les loggers app.* (ex. replis Veille de qa_service) propagent vers la racine : sans handler
 # racine, uvicorn n'affiche leurs WARNING que via le « lastResort » de Python, sans niveau ni nom.
@@ -43,7 +44,8 @@ def on_startup():
 
 @app.get("/health", tags=["Santé"])
 def health():
-    return {"status": "ok", "service": "ikanai-agent"}
+    # Version déployée (commit), vérifiée par scripts/deployer-ec2.sh après chaque déploiement.
+    return {"status": "ok", "service": "ikanai-agent", **version_deployee()}
 
 
 if __name__ == "__main__":
