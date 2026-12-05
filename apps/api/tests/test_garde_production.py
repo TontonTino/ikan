@@ -5,6 +5,7 @@ Aucune base n'est touchée : les adresses utilisées ici sont fictives (le seul 
 production, volontairement écrit en clair dans ce test pour qu'un retrait de la liste protégée fasse échouer la suite), et
 chaque script est appelé avec une session piégée qui échoue si la garde ne l'a pas arrêté avant.
 """
+import ast
 import importlib.util
 import re
 import sys
@@ -200,8 +201,12 @@ def test_l_autorisation_explicite_permet_le_demarrage_local_volontaire(monkeypat
 SANS_GARDE_BLOQUANTE = {
     "scripts/create_stripe_products.py": "n'ouvre aucune connexion à la base (écrit uniquement dans Stripe)",
     "scripts/creer_admin.py": "faite pour la production : avertissement explicite (avertir_si_production) au lieu d'un blocage",
+    "scripts/verifier_mot_de_passe_demo.py": "contrôle fait pour la production, en LECTURE SEULE (transaction READ ONLY, toujours "
+    "annulée) : avertissement explicite (avertir_si_production) au lieu d'un blocage",
 }
-AVEC_AVERTISSEMENT = {"scripts/creer_admin.py"}
+AVEC_AVERTISSEMENT = {"scripts/creer_admin.py", "scripts/verifier_mot_de_passe_demo.py"}
+# Scripts autorisés sur la production parce qu'ils n'écrivent rien : la lecture seule est vérifiée ci-dessous, pas seulement déclarée.
+EN_LECTURE_SEULE = {"scripts/verifier_mot_de_passe_demo.py"}
 
 
 def _scripts_ecrivant_en_base():
@@ -218,9 +223,49 @@ def test_tous_les_scripts_prennent_une_decision_explicite():
 
 
 def test_creer_admin_avertit_et_les_exceptions_sont_connues():
-    assert "avertir_si_production(" in (RACINE_API / "scripts/creer_admin.py").read_text(encoding="utf8")
+    for chemin in AVEC_AVERTISSEMENT:
+        assert "avertir_si_production(" in (RACINE_API / chemin).read_text(encoding="utf8"), f"{chemin} : avertissement de production manquant"
     sans_connexion = (RACINE_API / "scripts/create_stripe_products.py").read_text(encoding="utf8")
     assert "SessionLocal" not in sans_connexion and "app.db" not in sans_connexion
+
+
+@pytest.mark.parametrize("chemin", sorted(EN_LECTURE_SEULE))
+def test_les_scripts_autorises_en_production_sont_reellement_en_lecture_seule(chemin):
+    """La justification « lecture seule » de SANS_GARDE_BLOQUANTE est vérifiée dans le code : transaction READ ONLY, annulation
+    systématique, et aucune instruction d'écriture."""
+    source = (RACINE_API / chemin).read_text(encoding="utf8")
+    assert "SET TRANSACTION READ ONLY" in source, f"{chemin} : transaction en lecture seule manquante"
+    assert ".rollback()" in source, f"{chemin} : la transaction doit être annulée, jamais validée"
+    assert _ecritures_en_base(source) == [], f"{chemin} : écriture en base dans un script déclaré en lecture seule"
+
+
+METHODES_D_ECRITURE = {"commit", "add", "add_all", "delete", "merge", "flush", "bulk_save_objects", "bulk_insert_mappings"}
+CONSTRUCTEURS_D_ECRITURE = {"insert", "update", "delete"}
+SQL_D_ECRITURE = re.compile(r"\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER|CREATE)\b")
+
+
+def _ecritures_en_base(source: str) -> list[str]:
+    """Écritures repérées dans la STRUCTURE du code (pas par recherche de texte : `sys.path.insert` n'est pas une écriture) :
+    appels de session qui écrivent, constructeurs SQLAlchemy insert/update/delete importés, SQL brut d'écriture."""
+    trouvees = []
+    for noeud in ast.walk(ast.parse(source)):
+        if isinstance(noeud, ast.Call) and isinstance(noeud.func, ast.Attribute) and noeud.func.attr in METHODES_D_ECRITURE:
+            trouvees.append(f".{noeud.func.attr}() ligne {noeud.lineno}")
+        elif isinstance(noeud, ast.ImportFrom) and (noeud.module or "").startswith("sqlalchemy"):
+            trouvees += [f"import {a.name} ligne {noeud.lineno}" for a in noeud.names if a.name in CONSTRUCTEURS_D_ECRITURE]
+        elif isinstance(noeud, ast.Call) and isinstance(noeud.func, ast.Name) and noeud.func.id == "text" and noeud.args:
+            sql = noeud.args[0].value if isinstance(noeud.args[0], ast.Constant) and isinstance(noeud.args[0].value, str) else ""
+            if SQL_D_ECRITURE.search(sql):
+                trouvees.append(f"SQL d'écriture ligne {noeud.lineno}")
+    return trouvees
+
+
+def test_le_detecteur_d_ecritures_reconnait_les_ecritures_et_ignore_le_reste():
+    assert _ecritures_en_base("import sys\nsys.path.insert(0, 'x')\ns.execute(text('SET TRANSACTION READ ONLY'))\ns.rollback()") == []
+    assert _ecritures_en_base("s.commit()") == [".commit() ligne 1"]
+    assert _ecritures_en_base("s.add(x)\ns.delete(y)") == [".add() ligne 1", ".delete() ligne 2"]
+    assert _ecritures_en_base("from sqlalchemy import select, update") == ["import update ligne 1"]
+    assert _ecritures_en_base("s.execute(text('UPDATE utilisateurs SET active = false'))") == ["SQL d'écriture ligne 1"]
 
 
 @pytest.mark.parametrize("chemin", ["alembic/env.py", "app/main.py"])
