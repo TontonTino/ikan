@@ -16,7 +16,7 @@
 #
 # Configuration : /etc/ikan/sauvegarde.env (root, chmod 600), modèle deploy/config/sauvegarde.env.exemple.
 # L'adresse de la base vient de SAUVEGARDE_DATABASE_URL (compte en lecture seule, recommandé) ou, à défaut, de la configuration
-# du service ikan-api. Elle n'est jamais affichée ni passée en argument (voir commun.sh).
+# du service ikan-api, puis de apps/api/.env (là où l'API la lit sur le serveur actuel). Elle n'est jamais affichée ni passée en argument (voir commun.sh).
 # Accès S3 : rôle IAM de l'instance (aucune clé sur le serveur), droits limités par infra/aws/sauvegardes.yaml.
 # ──────────────────────────────────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
@@ -54,8 +54,9 @@ DEBUT=$SECONDS
 # ── 1. Base ──────────────────────────────────────────────────────────────────────────────────────
 ADRESSE="${SAUVEGARDE_DATABASE_URL:-}"
 [ -n "$ADRESSE" ] || ADRESSE="$(valeur_service "$UNITE_API" DATABASE_URL)"
+[ -n "$ADRESSE" ] || ADRESSE="$(adresse_production)"          # cas réel du serveur : l'API lit apps/api/.env
 [ -n "$ADRESSE" ] || ADRESSE="${DATABASE_URL:-}"
-[ -n "$ADRESSE" ] || echec "adresse de la base introuvable (SAUVEGARDE_DATABASE_URL, ni DATABASE_URL du service $UNITE_API)."
+[ -n "$ADRESSE" ] || echec "adresse de la base introuvable (SAUVEGARDE_DATABASE_URL, service $UNITE_API, $RACINE/apps/api/.env)."
 exporter_pg "$ADRESSE"
 unset ADRESSE SAUVEGARDE_DATABASE_URL
 

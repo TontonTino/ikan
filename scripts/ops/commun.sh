@@ -48,10 +48,34 @@ valeur_service() {
   )
 }
 
-# Vrai si l'adresse vise la base de production protégée.
+# Clé « hôte:port/base » d'une adresse PostgreSQL (sans utilisateur ni mot de passe), pour comparer deux adresses.
+cle_base() {
+  ADRESSE="$1" python3 -I -c '
+import os
+from urllib.parse import urlsplit
+a = os.environ["ADRESSE"].strip()
+_, _, reste = a.partition("://")
+u = urlsplit("postgresql://" + reste)
+port = u.port or 5432
+port = 5432 if port == 6543 else port
+hote = (u.hostname or "127.0.0.1").lower()
+hote = "127.0.0.1" if hote in ("localhost", "::1") else hote
+print(f"{hote}:{port}/{(u.path or "/").lstrip("/") or "postgres"}")' 2>/dev/null
+}
+
+# Adresse de la base de PRODUCTION telle que l'API la lit (apps/api/.env sur le serveur), sans l'afficher.
+adresse_production() {
+  local fichier="${IKAN_RACINE:-/home/ec2-user/ikan}/apps/api/.env"
+  ( unset DATABASE_URL; charger_env "$fichier" '^DATABASE_URL$' 2>/dev/null && printf '%s' "${DATABASE_URL:-}" )
+}
+
+# Vrai si l'adresse vise la base de production : projet Supabase connu, OU même hôte, port et base que l'API de production
+# (cas d'une base PostgreSQL locale sur le serveur).
 est_production() {
-  local adresse="${1,,}" id
+  local adresse="${1,,}" id prod
   for id in "${IKAN_IDENTIFIANTS_PRODUCTION[@]}"; do [[ "$adresse" == *"$id"* ]] && return 0; done
+  prod="$(adresse_production)"
+  [ -n "$prod" ] && [ "$(cle_base "$1")" = "$(cle_base "$prod")" ] && return 0
   return 1
 }
 
