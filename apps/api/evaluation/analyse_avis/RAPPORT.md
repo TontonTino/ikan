@@ -37,6 +37,8 @@ gens doubler la file » (2/5) est classé au même niveau que « carte avalée p
 → *Question de définition* avant d'être un bug : l'équipe doit trancher ce que « critique » veut dire.
 
 **2. Les mots d'urgence et de préjudice font monter la criticité même quand le client remercie.** (4 avis)
+*Corrigé le 5 décembre 2026 pour les deux remerciements nets (A183, A185) : criticité 55,4 % → 56,4 %, sans aucune
+régression. A184 et A186 restent surestimés, car leur texte contient aussi un mot négatif (« perdu », « par erreur »).*
 « agent très efficace, il a réglé le problème de sécurité de mon compte immédiatement » (4/5, positif) → **critique**.
 « remboursement reçu rapidement, bravo » → élevée. Le renfort par mots-clés ignore le sentiment et ne sait pas qu'un
 problème est résolu. C'est le défaut le plus net : un remerciement ne devrait jamais déclencher une alerte.

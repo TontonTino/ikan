@@ -69,3 +69,26 @@ def test_un_signal_reel_renforce_toujours_la_criticite():
 def test_texte_vide():
     assert detecter_signaux("") == ([], [])
     assert detecter_signaux(None) == ([], [])  # type: ignore[arg-type]
+
+
+# --- Un remerciement ne déclenche jamais d'alerte -------------------------------------------------------------------
+# Régression mesurée sur le jeu d'évaluation (evaluation/analyse_avis, A183 et A185) : les mots d'urgence ou de
+# préjudice faisaient monter la criticité même quand le client remercie pour un problème RÉSOLU.
+
+@pytest.mark.parametrize("note,texte", [
+    (4, "agent très efficace, il a réglé le problème de sécurité de mon compte immédiatement"),
+    (5, "remboursement reçu rapidement, bravo"),
+])
+def test_un_remerciement_ne_fait_pas_monter_la_criticite(note, texte):
+    assert compute_criticite(note, "positive", texte) == "faible"
+
+
+@pytest.mark.parametrize("note,sentiment,texte,attendu", [
+    # Le sentiment du pipeline dépend aussi de la note : avec 5/5, une vraie plainte peut sortir « positive ».
+    # C'est le TEXTE seul qui décide s'il s'agit d'un remerciement, donc la plainte reste détectée.
+    (5, "positive", "on m'a débité deux fois, je veux mon argent", "elevee"),
+    (5, "positive", "C'est urgent, j'ai ete debite et personne ne repond depuis des semaines", "critique"),
+    (1, "negative", "carte volée et toujours pas de remboursement", "critique"),
+])
+def test_une_vraie_plainte_reste_detectee_meme_avec_une_bonne_note(note, sentiment, texte, attendu):
+    assert compute_criticite(note, sentiment, texte) == attendu

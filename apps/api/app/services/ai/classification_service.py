@@ -270,11 +270,20 @@ def detecter_signaux(texte: str) -> tuple[list[str], list[str]]:
     return urgence, prejudice
 
 
+def _est_un_remerciement(texte: str) -> bool:
+    """Le TEXTE seul est positif (note ignorée) : client qui remercie pour un problème réglé.
+
+    On n'utilise pas le sentiment du pipeline, car il retombe sur la note quand le texte est peu parlant : avec 5/5,
+    « on m'a débité deux fois » y serait « positif » et la plainte disparaîtrait.
+    """
+    return bool(texte and texte.strip()) and analyser_sentiment(texte, None)[0] == SentimentType.POSITIF
+
+
 def compute_criticite(note: int, sentiment: str, texte: str = "") -> str:
     """
     Calcule le niveau de criticité basé sur le sentiment déclaré (1=Négatif, 3=Neutre, 5=Positif)
     et le sentiment détecté, puis applique un renfort par mots-clés d'urgence/préjudice qui ne
-    peut que faire monter le niveau (jamais le baisser).
+    peut que faire monter le niveau (jamais le baisser) — sauf si le texte est un remerciement.
     """
     sent = sentiment.lower()
     if sent in ("negative", "negatif") and note <= 2:
@@ -285,6 +294,9 @@ def compute_criticite(note: int, sentiment: str, texte: str = "") -> str:
         niveau = "moyenne"
     else:
         niveau = "faible"
+
+    if _est_un_remerciement(texte):
+        return niveau
 
     urgence, prejudice = detecter_signaux(texte)
     if (urgence or prejudice) and NIVEAUX_CRITICITE.index(niveau) < NIVEAUX_CRITICITE.index("elevee"):
