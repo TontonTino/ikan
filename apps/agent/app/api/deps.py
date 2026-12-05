@@ -78,22 +78,17 @@ def get_current_user(
     return user
 
 
-class RequireRole:
-    """Dépendance RBAC — vérifie que l'utilisateur possède un des rôles autorisés."""
+MESSAGE_YAM_RESERVE = "L'assistant YAM est réservé aux CX Managers et Agency Managers."
 
-    def __init__(self, *roles: UserRole):
-        self.roles = roles
-
-    def __call__(self, current_user: Utilisateur = Depends(get_current_user)) -> Utilisateur:
-        if current_user.role not in self.roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Accès refusé. Rôle requis : {[r.value for r in self.roles]}",
-            )
-        return current_user
+# Rôles admis sur /agent/* : EXACTEMENT ceux de apps/api (get_cx_or_agency_manager et GET /auth/agent-token).
+# L'Admin en est exclu : il ne voit jamais les données clients. Refuser seulement la délivrance du jeton d'agent ne
+# suffit pas, car son jeton de session a le même format et la même signature ; c'est donc ici que l'accès se ferme.
+ROLES_AGENT: frozenset[UserRole] = frozenset({UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER})
 
 
-# Les endpoints /agent/* sont ouverts aux mêmes rôles que côté backend
-# principal pour les fonctionnalités CX/agence : CX Manager, Agency Manager,
-# Admin (voir apps/api/app/api/deps.py::get_cx_or_agency_manager).
-require_agent_access = RequireRole(UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER, UserRole.ADMIN)
+def require_agent_access(current_user: Utilisateur = Depends(get_current_user)) -> Utilisateur:
+    if current_user.role not in ROLES_AGENT:
+        # Le rôle est journalisé (utile pour repérer un client mal configuré) ; ni e-mail ni jeton.
+        logger.warning("Accès YAM refusé : rôle %s non autorisé (utilisateur %s)", current_user.role.value, current_user.id)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MESSAGE_YAM_RESERVE)
+    return current_user
