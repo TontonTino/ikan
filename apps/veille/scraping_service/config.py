@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -74,11 +73,9 @@ class Settings(BaseSettings):
 
     @property
     def facebook_redirect_uri(self) -> str:
-        """URI de rappel OAuth : VEILLE_FB_REDIRECT_URI, sinon dérivée de RENDER_EXTERNAL_URL."""
-        if self.fb_redirect_uri:
-            return self.fb_redirect_uri
-        external_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
-        return f"{external_url}/connect/facebook/callback" if external_url else ""
+        """URI de rappel OAuth, toujours explicite (VEILLE_FB_REDIRECT_URI) : elle doit être déclarée à l'identique
+        dans l'application Meta, une valeur devinée à partir de l'hébergeur ne peut donc pas convenir."""
+        return self.fb_redirect_uri.strip()
 
     def get_data_path(self, filename: str) -> Path:
         """Génère un chemin pour enregistrer des exports de données."""

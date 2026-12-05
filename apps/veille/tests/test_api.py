@@ -248,26 +248,24 @@ def test_oauth_callback_without_any_valid_page_reports_validation_failure(client
     assert "code=token_validation_failed" in location
 
 
-def test_oauth_start_derives_redirect_uri_from_render_external_url(client, monkeypatch):
+def test_render_external_url_herite_est_ignoree(client, monkeypatch):
+    """Variable héritée de l'hébergement Render : elle ne doit plus fabriquer une URI de rappel implicite."""
     monkeypatch.setattr(settings, "fb_redirect_uri", "")
     monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://veille.example.test/")
     payload = {"client_id": "client-a", "return_to": "https://client.example/connect"}
 
     response = client.post("/connect/facebook/start", json=payload, headers={"X-API-Key": "test-api-key"})
 
-    assert response.status_code == 200
-    query = parse_qs(urlsplit(response.json()["authorize_url"]).query)
-    assert query["redirect_uri"] == ["https://veille.example.test/connect/facebook/callback"]
+    assert settings.facebook_redirect_uri == ""
+    assert response.status_code == 503
 
 
-def test_explicit_redirect_uri_wins_over_render_external_url(client, monkeypatch):
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://veille.example.test")
+def test_l_uri_de_rappel_vient_uniquement_de_veille_fb_redirect_uri(client):
     assert settings.facebook_redirect_uri == "https://api.example/connect/facebook/callback"
 
 
 def test_oauth_start_unavailable_without_any_redirect_uri(client, monkeypatch):
     monkeypatch.setattr(settings, "fb_redirect_uri", "")
-    monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
     payload = {"client_id": "client-a", "return_to": "https://client.example/connect"}
 
     response = client.post("/connect/facebook/start", json=payload, headers={"X-API-Key": "test-api-key"})
@@ -275,15 +273,14 @@ def test_oauth_start_unavailable_without_any_redirect_uri(client, monkeypatch):
     assert response.status_code == 503
 
 
-def test_code_exchange_sends_the_derived_redirect_uri(monkeypatch):
+def test_code_exchange_sends_the_configured_redirect_uri(monkeypatch):
     """L'échange du code OAuth utilise la même URI que l'autorisation (sinon Meta le refuse)."""
     import httpx
     from scraping_service.facebook.client import FacebookGraphClient
 
     monkeypatch.setattr(settings, "fb_app_id", "test-app-id")
     monkeypatch.setattr(settings, "fb_app_secret", "test-app-secret")
-    monkeypatch.setattr(settings, "fb_redirect_uri", "")
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://veille.example.test")
+    monkeypatch.setattr(settings, "fb_redirect_uri", "https://veille.example.test/connect/facebook/callback")
     seen = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -407,3 +404,22 @@ def test_production_startup_refuses_missing_api_key(monkeypatch):
     with pytest.raises(Exception, match="VEILLE_API_KEY"):
         with TestClient(app):
             pass
+
+
+def test_production_startup_warns_when_redirect_uri_missing(monkeypatch, caplog):
+    """Sans VEILLE_FB_REDIRECT_URI, la connexion Facebook sera indisponible : on le dit dès le démarrage."""
+    monkeypatch.setattr(settings, "env", "production")
+    monkeypatch.setattr(settings, "api_key", "cle-api-test")
+    monkeypatch.setattr(settings, "state_secret", "secret-etat-test")
+    monkeypatch.setattr(settings, "token_encryption_key", "cle-chiffrement-test")
+    monkeypatch.setattr(settings, "fb_app_id", "test-app-id")
+    monkeypatch.setattr(settings, "fb_redirect_uri", "")
+    monkeypatch.setattr(settings, "sync_interval_minutes", 0)
+    monkeypatch.setattr(settings, "token_check_interval_hours", 0)
+    import logging
+
+    monkeypatch.setattr(logging.getLogger("veille"), "propagate", True)  # caplog écoute la racine
+    with caplog.at_level(logging.WARNING, logger="veille"):
+        with TestClient(app):
+            pass
+    assert "VEILLE_FB_REDIRECT_URI est vide" in caplog.text
