@@ -73,7 +73,7 @@ Dans le dépôt : **Settings → Environments → production**. L'environnement 
 | `EC2_INSTANCE_ID` | identifiant du serveur, ex. `i-0abc…` | console EC2 → Instances |
 
 Variable facultative (**Environment variables**) : `URL_SANTE_PUBLIQUE`, adresse publique d'un `/health` (par exemple celui de
-l'API derrière nginx). Après chaque déploiement, GitHub vérifie **depuis Internet** que le commit en ligne est bien le bon.
+l'API derrière Apache : `https://app.ikanai.bf/api/health`). Après chaque déploiement, GitHub vérifie **depuis Internet** que le commit en ligne est bien le bon.
 
 Si des secrets du même nom existent aussi au niveau du dépôt (Settings → Secrets → Actions), ceux de l'environnement l'emportent.
 Supprimez les doublons pour éviter toute confusion.

@@ -166,6 +166,8 @@ jobs:
           find "${dossiers[@]}" -name '*.sh' -print0 | xargs -0 -r shellcheck -x -s bash
       - name: Tests du script de déploiement (déploiement, version, retour arrière)
         run: bash scripts/tests/test-deployer-ec2.sh
+      - name: Configuration Apache de production (routes, en-têtes, redirections HTTPS)
+        run: bash scripts/tests/test-config-apache.sh
       - name: Modèles CloudFormation
         run: |
           if compgen -G "infra/aws/*.yaml" > /dev/null; then pip install --quiet cfn-lint && cfn-lint infra/aws/*.yaml; else echo "aucun modèle"; fi
