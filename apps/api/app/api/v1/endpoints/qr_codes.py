@@ -12,16 +12,18 @@ from sqlalchemy.orm import Session
 import io
 import logging
 
-from app.api.deps import get_admin_user, get_db
+from app.api.deps import get_admin_user, get_cx_manager, get_db
 from app.models.utilisateur import Utilisateur
 from app.models.qr_code import QRCode
 from app.models.agence import Agence
+from app.models.feedback import Feedback
 from app.models.organisation import Organisation
 from app.core.config import settings
 from app.services import journal_audit as journal
 from app.schemas.categorie import CategoriePublicResponse
 from app.models.categorie import Categorie
 from app.models.system_settings import SystemSettings, RETENTION_MOIS_DEFAUT
+from app.services.acces_agence import verifier_acces_agence
 from app.services.parametres_systeme import retention_mois_affichee
 from app.core.rate_limit import limiter_ip_public, limiter_suggestion
 from app.models.enums import IdeaStatus
@@ -165,12 +167,11 @@ def create_qr_code(
     agence_id: UUID,
     data: QRCodeCreate,
     db: Session = Depends(get_db),
-    _: Utilisateur = Depends(get_admin_user),
+    current_user: Utilisateur = Depends(get_cx_manager),
 ):
-    """Génère un QR Code pour une agence."""
-    agence = db.query(Agence).filter(Agence.id == agence_id).first()
-    if not agence:
-        raise HTTPException(status_code=404, detail="Agence introuvable")
+    """Génère un QR code supplémentaire pour une agence. Réservé au CX Manager, sur une agence de SON organisation (page
+    « Rôles & permissions »). Une agence inconnue ou d'une autre organisation donne le même 403 : rien n'est révélé."""
+    verifier_acces_agence(db, current_user, agence_id)
 
     code = str(uuid.uuid4()).replace("-", "")[:16].upper()
     url = f"{CLIENT_BASE_URL}/feedback/{code}"
@@ -191,8 +192,10 @@ def create_qr_code(
 def list_qr_codes(
     agence_id: UUID,
     db: Session = Depends(get_db),
-    _: Utilisateur = Depends(get_admin_user),
+    current_user: Utilisateur = Depends(get_cx_manager),
 ):
+    """Tous les QR codes d'une agence, actifs ou non. Réservé au CX Manager, sur une agence de SON organisation."""
+    verifier_acces_agence(db, current_user, agence_id)
     return db.query(QRCode).filter(QRCode.agence_id == agence_id).all()
 
 
@@ -311,13 +314,28 @@ def delete_qr_code(
     qr_id: UUID,
     request: Request = None,
     db: Session = Depends(get_db),
-    admin: Utilisateur = Depends(get_admin_user),
+    current_user: Utilisateur = Depends(get_cx_manager),
 ):
-    qr = db.query(QRCode).filter(QRCode.id == qr_id).first()
+    """Supprime un QR code. Réservé au CX Manager, pour un QR code d'une agence de SON organisation ; celui d'une autre
+    organisation répond 404, comme un identifiant inconnu.
+
+    Refusé (409) si le QR code a reçu au moins un avis : la suppression partirait en cascade sur les avis, leurs analyses et
+    les demandes de contact (données clients). Même règle que la suppression d'une agence."""
+    qr = (
+        db.query(QRCode)
+        .join(Agence, QRCode.agence_id == Agence.id)
+        .filter(QRCode.id == qr_id, Agence.organisation_id == current_user.organisation_id)
+        .first()
+    )
     if not qr:
         raise HTTPException(status_code=404, detail="QR Code introuvable")
+    if db.query(Feedback.id).filter(Feedback.qr_code_id == qr.id).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Impossible de supprimer ce QR code : il a déjà reçu des avis clients, qui seraient supprimés avec lui.",
+        )
     journal.journaliser(
-        db, action=journal.QR_SUPPRIME, acteur=admin, cible_type="qr_code", cible_id=qr.id, cible_libelle=qr.label or qr.code,
+        db, action=journal.QR_SUPPRIME, acteur=current_user, cible_type="qr_code", cible_id=qr.id, cible_libelle=qr.label or qr.code,
         organisation_id=qr.agence.organisation_id if qr.agence else None, details={"agence_id": qr.agence_id, "actif": qr.actif}, requete=request,
     )
     db.delete(qr)

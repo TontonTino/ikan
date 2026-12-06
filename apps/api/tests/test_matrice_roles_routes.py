@@ -88,9 +88,9 @@ MATRICE: dict[tuple[str, str], object] = {
     ("DELETE", f"{V1}/utilisateurs/{{user_id}}"): CXAD,
     # --- QR codes ---
     ("GET", f"{V1}/qr-codes/ping"): P, ("GET", f"{V1}/qr-codes/public-agences"): AD_,
-    ("POST", f"{V1}/qr-codes/agences/{{agence_id}}"): AD_, ("GET", f"{V1}/qr-codes/agences/{{agence_id}}"): AD_,
+    ("POST", f"{V1}/qr-codes/agences/{{agence_id}}"): CX_, ("GET", f"{V1}/qr-codes/agences/{{agence_id}}"): CX_,
     ("GET", f"{V1}/qr-codes/{{code}}/validate"): P, ("GET", f"{V1}/qr-codes/{{code}}/categories"): P,
-    ("POST", f"{V1}/qr-codes/{{code}}/suggestions"): P, ("DELETE", f"{V1}/qr-codes/{{qr_id}}"): AD_,
+    ("POST", f"{V1}/qr-codes/{{code}}/suggestions"): P, ("DELETE", f"{V1}/qr-codes/{{qr_id}}"): CX_,
     # --- Avis ---
     ("POST", f"{V1}/feedbacks/"): P, ("POST", f"{V1}/feedbacks/{{feedback_id}}/nps"): P,
     ("GET", f"{V1}/feedbacks/"): CA, ("GET", f"{V1}/feedbacks/themes"): CA, ("GET", f"{V1}/feedbacks/themes/synthese"): CA,
