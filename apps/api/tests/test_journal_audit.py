@@ -89,7 +89,9 @@ def ctx():
     ag_x2 = Agence(id=uuid.uuid4(), organisation_id=org_x.id, nom="Agence X2", ville="Lille", active=True)
     db.add_all([ag_x1, ag_x2]); db.flush()
     qr = QRCode(id=uuid.uuid4(), agence_id=ag_x1.id, code="QR-X1", url="http://t/x1", label="Borne X1", actif=True)
-    db.add(qr); db.flush()
+    # Borne sans avis : la seule qu'on puisse supprimer (un QR code qui a reçu des avis est protégé, voir qr_codes.delete_qr_code).
+    qr_vide = QRCode(id=uuid.uuid4(), agence_id=ag_x1.id, code="QR-X1-B", url="http://t/x1b", label="Borne X1 bis", actif=True)
+    db.add_all([qr, qr_vide]); db.flush()
 
     def user(role, org, email, agence=None):
         u = Utilisateur(id=uuid.uuid4(), organisation_id=org.id, agence_id=agence.id if agence else None, nom="N", prenom="P", email=email,
@@ -106,7 +108,7 @@ def ctx():
     db.add(fb); db.flush()
     db.add(DemandeContact(id=uuid.uuid4(), feedback_id=fb.id, nom="Client Piege", telephone=PIEGE_TEL, email="client.piege@exemple.org", souhaite_etre_rappele=True))
     db.commit()
-    ids = SimpleNamespace(**{k: v.id for k, v in vars(acteurs).items()}, org_p=org_p.id, org_x=org_x.id, ag_x1=ag_x1.id, ag_x2=ag_x2.id, qr=qr.id)
+    ids = SimpleNamespace(**{k: v.id for k, v in vars(acteurs).items()}, org_p=org_p.id, org_x=org_x.id, ag_x1=ag_x1.id, ag_x2=ag_x2.id, qr=qr.id, qr_vide=qr_vide.id)
     mails = SimpleNamespace(**{k: v.email for k, v in vars(acteurs).items()})
     db.close()
     c = SimpleNamespace(client=TestClient(app), moteur=moteur, Session=Session, ids=ids, mails=mails, app=app,
@@ -292,10 +294,10 @@ def test_suppression_d_agence_refusee_car_elle_a_des_avis_n_ecrit_pas_de_suppres
     assert lignes(ctx, action=journal.AGENCE_SUPPRIMEE) == []
 
 
-def test_suppression_de_qr_code_par_l_admin(ctx):
-    assert ctx.client.delete(f"/qr-codes/{ctx.ids.qr}", headers=ctx.H(ctx.ids.admin_p)).status_code == 204
+def test_suppression_de_qr_code_par_le_cx(ctx):
+    assert ctx.client.delete(f"/qr-codes/{ctx.ids.qr_vide}", headers=ctx.H(ctx.ids.cx_x)).status_code == 204
     ligne = une(ctx, journal.QR_SUPPRIME)
-    assert (ligne.cible_type, ligne.cible_id, ligne.cible_libelle, ligne.organisation_id, ligne.acteur_role) == ("qr_code", str(ctx.ids.qr), "Borne X1", ctx.ids.org_x, "admin")
+    assert (ligne.cible_type, ligne.cible_id, ligne.cible_libelle, ligne.organisation_id, ligne.acteur_role) == ("qr_code", str(ctx.ids.qr_vide), "Borne X1 bis", ctx.ids.org_x, "cx_manager")
     assert ligne.details == {"agence_id": str(ctx.ids.ag_x1), "actif": True}
 
 
@@ -491,7 +493,7 @@ def test_une_seule_insertion_par_action(ctx):
         lambda: ctx.client.patch(f"/organisations/{ctx.ids.org_x}", headers=h, json={"active": True}),
         lambda: ctx.client.patch(f"/organisations/{ctx.ids.org_x}/plan", headers=h, json={"plan_id": str(PLAN_B), "raison": "Partenariat négocié ok"}),
         lambda: ctx.client.patch(f"/utilisateurs/{ctx.ids.cx_x}", headers=h, json={"active": True}),
-        lambda: ctx.client.delete(f"/qr-codes/{ctx.ids.qr}", headers=h),
+        lambda: ctx.client.delete(f"/qr-codes/{ctx.ids.qr_vide}", headers=ctx.H(ctx.ids.cx_x)),
         lambda: ctx.client.patch("/system/settings", headers=h, json={"retention_mois": 20}),
         lambda: ctx.client.post("/agences/", headers=ctx.H(ctx.ids.cx_x), json={"nom": "Une Agence"}),
     ]
@@ -546,7 +548,7 @@ def test_aucune_donnee_sensible_dans_tout_le_journal_apres_toutes_les_actions(ct
     ctx.client.post("/utilisateurs/", headers=h, json={"nom": "A", "prenom": "B", "email": "piege.compte@test.io", "password": PIEGE_MDP, "role": "cx_manager", "organisation_id": str(ctx.ids.org_x)})
     ctx.client.patch(f"/utilisateurs/{ctx.ids.am_x1}", headers=ctx.H(ctx.ids.cx_x), json={"password": PIEGE_NOUVEAU_MDP})
     ctx.client.patch(f"/organisations/{ctx.ids.org_x}", headers=h, json={"nom": "Org Piège", "active": False})
-    ctx.client.delete(f"/qr-codes/{ctx.ids.qr}", headers=h)
+    ctx.client.delete(f"/qr-codes/{ctx.ids.qr_vide}", headers=ctx.H(ctx.ids.cx_x))
     ctx.client.patch("/system/settings", headers=h, json={"nom_application": "IKAN"})
     ctx.client.delete(f"/agences/{ctx.ids.ag_x2}", headers=ctx.H(ctx.ids.cx_x))
     connexion(ctx, ctx.mails.admin_p, mdp=PIEGE_MDP)
@@ -683,7 +685,7 @@ def test_nombre_de_requetes_sql_constant(ctx):
 
 def test_le_journal_ne_devoile_aucun_contact_ni_avis(ctx):
     ajouter_lignes(ctx, 10)
-    ctx.client.delete(f"/qr-codes/{ctx.ids.qr}", headers=ctx.H(ctx.ids.admin_p))
+    ctx.client.delete(f"/qr-codes/{ctx.ids.qr_vide}", headers=ctx.H(ctx.ids.cx_x))
     corps = lire(ctx).text
     for interdit in (PIEGE_TEL, PIEGE_AVIS, "client.piege@exemple.org", "Client Piege"):
         assert interdit not in corps
