@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.api.deps import get_cx_or_admin, get_cx_or_agency_manager, get_current_active_user, get_db
+from app.api.deps import get_current_active_user, get_cx_manager, get_cx_or_agency_manager, get_db
 from app.models.utilisateur import Utilisateur
 from app.models.agence import Agence
 from app.models.qr_code import QRCode
@@ -194,15 +194,12 @@ def create_agence(
     request: Request = None,
     org_id: Optional[UUID] = Query(None),
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_cx_or_admin),
+    current_user: Utilisateur = Depends(get_cx_manager),
 ):
     """
-    Crée une nouvelle agence (réservé au rôle CX Manager).
+    Crée une nouvelle agence dans l'organisation du CX Manager (réservé à ce rôle : l'Administrateur ne gère pas les agences).
     Génère automatiquement le QR Code associé à l'agence.
     """
-    if current_user.role == UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="L'Administrateur ne gère pas directement les agences. Cette action est réservée au CX Manager.")
-
     target_org_id = current_user.organisation_id
 
     agence = Agence(organisation_id=target_org_id, **data.model_dump())
@@ -258,8 +255,9 @@ def update_agence(
     data: AgenceUpdate,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_cx_or_admin),
+    current_user: Utilisateur = Depends(get_cx_manager),
 ):
+    """Modifie une agence de l'organisation du CX Manager (réservé à ce rôle). Champs modifiés journalisés, avant et après."""
     agence = db.query(Agence).filter(Agence.id == agence_id).first()
     if not agence:
         raise HTTPException(status_code=404, detail="Agence introuvable")
@@ -317,8 +315,9 @@ def delete_agence(
     agence_id: UUID,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_cx_or_admin),
+    current_user: Utilisateur = Depends(get_cx_manager),
 ):
+    """Supprime une agence de l'organisation du CX Manager (réservé à ce rôle). Refusé (409) dès qu'elle a reçu un avis."""
     agence = db.query(Agence).filter(Agence.id == agence_id).first()
     if not agence:
         raise HTTPException(status_code=404, detail="Agence introuvable")
