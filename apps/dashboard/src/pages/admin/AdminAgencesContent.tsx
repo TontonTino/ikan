@@ -189,7 +189,8 @@ export default function AdminAgencesContent() {
       return true;
     } catch (err) {
       console.error('Erreur changement de statut de l’agence:', err);
-      return userFacingError(err, active ? 'Impossible de réactiver cette agence. Veuillez réessayer.' : 'Impossible de désactiver cette agence. Veuillez réessayer.');
+      // 409 : refus expliqué par l'API (ex. forfait atteint à la réactivation) ; message affiché tel quel, comme pour les comptes.
+      return messageRefusServeur(err) ?? userFacingError(err, active ? 'Impossible de réactiver cette agence. Veuillez réessayer.' : 'Impossible de désactiver cette agence. Veuillez réessayer.');
     }
   };
 

@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.services.plan_service import QUOTA_AGENCES, exiger_place_dans_le_forfait
 from app.api.deps import get_current_active_user, get_cx_manager, get_cx_or_agency_manager, get_db
 from app.models.utilisateur import Utilisateur
 from app.models.agence import Agence
@@ -201,6 +202,7 @@ def create_agence(
     Génère automatiquement le QR Code associé à l'agence.
     """
     target_org_id = current_user.organisation_id
+    exiger_place_dans_le_forfait(db, target_org_id, QUOTA_AGENCES)
 
     agence = Agence(organisation_id=target_org_id, **data.model_dump())
     db.add(agence)
@@ -265,6 +267,8 @@ def update_agence(
     _check_agence_access(agence, current_user)
 
     modifications = data.model_dump(exclude_unset=True)
+    if modifications.get("active") is True and not agence.active:      # réactivation : une agence active de plus
+        exiger_place_dans_le_forfait(db, agence.organisation_id, QUOTA_AGENCES)
     avant = {c: getattr(agence, c, None) for c in CHAMPS_AGENCE_JOURNALISES if c in modifications}
     for field, value in modifications.items():
         setattr(agence, field, value)
