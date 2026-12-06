@@ -525,15 +525,13 @@ def update_seuil_alerte(
     db: Session = Depends(get_db),
     current_user: Utilisateur = Depends(get_cx_or_admin),
 ):
-    """Configure le seuil d'alerte d'une agence (Admin ou CX Manager)."""
+    """Configure le seuil d'alerte d'une agence : CX Manager (agences de son organisation) ou Admin (organisations qu'il gère)."""
     agence = db.query(Agence).filter(Agence.id == agence_id).first()
     if not agence:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Agence introuvable")
-    # Un CX Manager ne configure que les agences de SON organisation (l'Admin, lui,
-    # configure les seuils d'alerte par droit structurel — matrice des permissions).
-    # Droit STRUCTUREL explicite de l'Admin (politique existante, inchangée) ; le CX Manager
-    # reste limité aux agences de son organisation.
+    # Droit STRUCTUREL explicite de l'Admin, limité aux organisations qu'il gère ; le CX Manager
+    # reste limité aux agences de son organisation (voir verifier_acces_agence).
     verifier_acces_agence(db, current_user, agence_id, autoriser_admin=True)
     agence.seuil_alerte = data.seuil_alerte
     db.commit()

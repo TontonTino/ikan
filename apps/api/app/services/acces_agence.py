@@ -9,7 +9,9 @@ le client (agence_id, feedback_id, organisation_id…) n'est jamais une preuve d
   vérifié une fois pour toutes dans app/api/deps.py).
 - CX Manager : uniquement les agences de SON organisation.
 - Admin : AUCUN accès aux données clients par défaut. Les rares droits structurels de
-  l'Admin (ex. seuil d'alerte) sont accordés explicitement par l'appelant (`autoriser_admin`).
+  l'Admin (ex. seuil d'alerte) sont accordés explicitement par l'appelant (`autoriser_admin`),
+  et seulement dans les organisations qu'il gère : créées par lui, ou sans créateur enregistré
+  (même règle que organisations.py et utilisateurs.py).
 - Tout autre rôle, ou ressource sans rattachement résoluble : refusé.
 """
 from uuid import UUID
@@ -19,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.models.agence import Agence
 from app.models.enums import UserRole
+from app.models.organisation import Organisation
 from app.models.utilisateur import Utilisateur
 
 MESSAGE_HORS_AGENCE = "Accès refusé : cette ressource n'appartient pas à votre agence"
@@ -40,7 +43,8 @@ def verifier_acces_agence(
     """Lève 403 si `user` n'a pas le droit d'accéder aux données de `agence_id`.
 
     `autoriser_admin=True` réservé aux droits STRUCTURELS explicites de l'Admin
-    (jamais aux données clients). Sans ce drapeau, l'Admin est refusé.
+    (jamais aux données clients), limité aux organisations qu'il gère. Sans ce drapeau,
+    l'Admin est refusé.
     """
     if user.role == UserRole.AGENCY_MANAGER:
         if agence_id is None or user.agence_id is None or agence_id != user.agence_id:
@@ -52,6 +56,17 @@ def verifier_acces_agence(
             raise _refus(MESSAGE_HORS_ORGANISATION)
         return
     if user.role == UserRole.ADMIN and autoriser_admin:
+        gere = (
+            db.query(Agence.id)
+            .join(Organisation, Agence.organisation_id == Organisation.id)
+            .filter(
+                Agence.id == agence_id,
+                (Organisation.created_by_id == user.id) | (Organisation.created_by_id.is_(None)),
+            )
+            .first()
+        )
+        if gere is None:
+            raise _refus()
         return
     raise _refus()
 
