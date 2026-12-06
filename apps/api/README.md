@@ -236,16 +236,26 @@ sont définies une seule fois dans `app/services/parametres_systeme.py` et renvo
 
 | Paramètre | Borne | Lu par le code ? |
 |---|---|---|
-| `retention_mois` | entier de 1 à 120 mois (24 par défaut) | Oui : durée affichée au client dans la case de consentement (`/qr-codes/{code}/validate`, enregistrée avec la demande de recontact). **Aucune purge n'est appliquée** (SD-06). |
+| `retention_mois` | entier de 1 à 120 mois (24 par défaut) | Oui : durée affichée au client dans la case de consentement (`/qr-codes/{code}/validate`, enregistrée avec la demande de recontact) et échéance de la purge des coordonnées (voir « Purge des coordonnées » ; mode simulation par défaut, `PURGE_MODE`). |
 | `nom_application` | texte de 1 à 255 caractères | Non (aucun export ni e-mail ne le reprend) |
 | `seuil_alerte_defaut` | nombre de 0 à 100 | **Non : sans effet** (le seuil se règle agence par agence) |
-| `mode_ia` | `deterministique` ou `hybride` | **Non : sans effet** (l'analyse utilise toujours les règles) |
-| `notifications_email_actives` | booléen strict | **Non : sans effet** (aucun e-mail n'en dépend) |
+| `mode_ia` | `deterministique` ou `hybride` | **Non : sans effet** (l'analyse utilise toujours les règles ; aucun mode « hybride » n'existe) |
+| `notifications_email_actives` | booléen strict | **Non : sans effet** (le seul e-mail envoyé, l'alerte de quota, ne le consulte pas) |
 
 - **Paramètres sans effet** : `seuil_alerte_defaut`, `mode_ia`, `notifications_email_actives`. Ils restent acceptés et stockés (aucune
   donnée supprimée, la réponse de l'API garde tous ses champs) mais l'écran administrateur ne les affiche plus.
 - **Valeurs historiques hors bornes** : jamais corrigées ni supprimées. `GET /system/settings` les renvoie telles quelles et les liste dans
   `valeurs_hors_bornes` ; la durée montrée aux clients retombe alors sur la valeur par défaut (24 mois) sans rien écrire.
+
+## Routes sans écran
+
+Ces routes fonctionnent et sont testées, mais aucun écran du tableau de bord ne les appelle :
+
+| Routes | Pourquoi |
+|---|---|
+| `/recommandations/…` (liste par agence, liste et regroupement par organisation, `traiter`, `rouvrir`) | Les recommandations sont toujours créées à chaque avis (règles fixes, `services/ai/recommandations.py`) et reprises dans la synthèse des Statistiques ; leur écran dédié a été retiré parce que le texte était le même partout. |
+| `PATCH /alertes/agences/{id}/seuil` | Seuil d'alerte réglable par l'API seulement (CX Manager ; Admin dans les organisations qu'il a créées). |
+| `GET /qr-codes/public-agences`, `POST`/`GET /qr-codes/agences/{id}`, `DELETE /qr-codes/{id}` | Le tableau de bord n'affiche que le QR code créé avec chaque agence. |
 
 ## Mots de passe : journal, en-têtes, refus d'un mot de passe identique (AD-04, partie 1)
 
