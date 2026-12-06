@@ -133,7 +133,7 @@ class FonctionnaliteStatut(BaseModel):
 
 
 class UtilisationOrganisation(BaseModel):
-    """Forfait, quotas réels et fonctionnalités de l'organisation — purement informatif."""
+    """Forfait, quotas réels et fonctionnalités de l'organisation. Au-delà de la limite, ajouter une agence active ou un compte CX Manager actif est refusé (409) ; les avis clients ne sont jamais bloqués."""
     plan: PlanInfo | None = None
     cx_managers: QuotaUtilisation
     agences: QuotaUtilisation

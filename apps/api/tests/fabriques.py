@@ -39,3 +39,19 @@ def responsable_cx(db: Session, organisation_id: uuid.UUID) -> Utilisateur:
         db.flush()
         cache[organisation_id] = compte
     return cache[organisation_id]
+
+
+# Forfait de test SANS LIMITE : mêmes fonctionnalités que le Gratuit des tests (aucune ligne plan_features), quotas vides
+# (illimités). Pour les tests qui créent plusieurs agences ou comptes CX sans porter sur les quotas (tests/test_quotas_forfait.py).
+PLAN_SANS_LIMITE_ID = uuid.UUID("6f1a0000-0000-4000-8000-0000000000ff")
+
+
+def forfait_sans_limite(db: Session) -> uuid.UUID:
+    """Crée (une seule fois par base) le forfait de test sans limite et renvoie son identifiant."""
+    from app.models.plan import Plan
+
+    if db.get(Plan, PLAN_SANS_LIMITE_ID) is None:
+        db.add(Plan(id=PLAN_SANS_LIMITE_ID, code="test-sans-limite", nom="Sans limite (test)", ordre=99,
+                    max_cx_managers=None, max_agences=None, max_feedbacks_mois=None))
+        db.flush()
+    return PLAN_SANS_LIMITE_ID

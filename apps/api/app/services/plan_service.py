@@ -9,11 +9,17 @@ s'exécute par erreur », jamais « un feedback légitime n'est pas traité ».
 Les lectures passent par une connexion SÉPARÉE de la session de l'appelant : une
 erreur SQL ici ne peut pas invalider (transaction avortée) la session qui
 persiste l'analyse du feedback.
+
+Exception : les QUOTAS d'agences et de comptes CX Manager (exiger_place_dans_le_forfait).
+Ils s'appliquent dans la transaction de l'appelant, qui crée ou réactive la ressource :
+une erreur fait échouer cette création, ce qui est voulu. Les avis clients ne sont
+jamais soumis à un quota.
 """
 import logging
 import uuid
 from datetime import datetime, timezone
 
+from fastapi import HTTPException, status
 from sqlalchemy import text
 
 from app.services.plan_catalog import (
@@ -112,27 +118,20 @@ def organisation_du_feedback(feedback) -> uuid.UUID | None:
 def utilisation_organisation(db, organisation_id: uuid.UUID) -> dict:
     """
     Plan, quotas réels (comptés en temps réel) et statut des fonctionnalités
-    gatées d'une organisation. Purement informatif : ne bloque jamais rien.
+    gatées d'une organisation. Purement informatif : ne bloque rien (le contrôle
+    des quotas est exiger_place_dans_le_forfait, qui compte de la même façon).
     """
     from app.models.plan import Plan, PlanFeature
     from app.models.organisation import Organisation
     from app.models.agence import Agence
-    from app.models.utilisateur import Utilisateur
-    from app.models.enums import UserRole
     from app.models.feedback import Feedback
     from app.models.qr_code import QRCode
 
     org = db.query(Organisation).filter(Organisation.id == organisation_id).first()
     plan = db.query(Plan).filter(Plan.id == org.plan_id).first() if org else None
 
-    nb_cx = db.query(Utilisateur).filter(
-        Utilisateur.organisation_id == organisation_id,
-        Utilisateur.role == UserRole.CX_MANAGER,
-        Utilisateur.active == True,  # noqa: E712
-    ).count()
-    nb_agences = db.query(Agence).filter(
-        Agence.organisation_id == organisation_id, Agence.active == True  # noqa: E712
-    ).count()
+    nb_cx = compter_cx_actifs(db, organisation_id)
+    nb_agences = compter_agences_actives(db, organisation_id)
 
     maintenant = datetime.now(timezone.utc)
     debut_mois = maintenant.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -157,6 +156,68 @@ def utilisation_organisation(db, organisation_id: uuid.UUID) -> dict:
         "feedbacks_ce_mois": {"actuel": nb_feedbacks, "max": plan.max_feedbacks_mois if plan else None},
         "fonctionnalites": construire_fonctionnalites(plan is not None, codes_actifs),
     }
+
+
+QUOTA_AGENCES = "agences"
+QUOTA_CX_MANAGERS = "cx_managers"
+
+
+def compter_cx_actifs(db, organisation_id: uuid.UUID) -> int:
+    """Comptes CX Manager actifs de l'organisation (les comptes suspendus ne comptent pas)."""
+    from app.models.enums import UserRole
+    from app.models.utilisateur import Utilisateur
+
+    return db.query(Utilisateur).filter(
+        Utilisateur.organisation_id == organisation_id,
+        Utilisateur.role == UserRole.CX_MANAGER,
+        Utilisateur.active == True,  # noqa: E712
+    ).count()
+
+
+def compter_agences_actives(db, organisation_id: uuid.UUID) -> int:
+    """Agences actives de l'organisation (les agences désactivées ne comptent pas)."""
+    from app.models.agence import Agence
+
+    return db.query(Agence).filter(
+        Agence.organisation_id == organisation_id, Agence.active == True  # noqa: E712
+    ).count()
+
+
+def _accorder(nombre: int, singulier: str, pluriel: str) -> str:
+    return f"{nombre} {singulier if nombre <= 1 else pluriel}"
+
+
+def exiger_place_dans_le_forfait(db, organisation_id: uuid.UUID, quota: str) -> None:
+    """
+    Refuse (409) d'AJOUTER une agence active ou un compte CX Manager actif au-delà du forfait de l'organisation.
+
+    À appeler juste avant la création ou la réactivation, dans la même transaction. La ligne de l'organisation est verrouillée
+    (PostgreSQL) : deux créations simultanées passent l'une après l'autre et ne peuvent pas dépasser la limite ensemble.
+    Sans forfait connu, ou avec une limite vide (illimité), rien n'est refusé. Ce qui existe déjà n'est jamais retiré : une
+    organisation au-delà de sa limite après un changement de forfait garde tout, mais ne peut plus rien ajouter.
+    """
+    from app.models.organisation import Organisation
+    from app.models.plan import Plan
+
+    org = db.query(Organisation).filter(Organisation.id == organisation_id).with_for_update().first()
+    plan = db.get(Plan, org.plan_id) if org is not None and org.plan_id is not None else None
+    if plan is None:
+        return
+    if quota == QUOTA_AGENCES:
+        maximum, actuel = plan.max_agences, (compter_agences_actives(db, organisation_id) if plan.max_agences is not None else 0)
+        quoi = _accorder(maximum or 0, "agence active", "agences actives")
+        conseil = "Changez de forfait, ou désactivez une agence, pour en ajouter une."
+    elif quota == QUOTA_CX_MANAGERS:
+        maximum, actuel = plan.max_cx_managers, (compter_cx_actifs(db, organisation_id) if plan.max_cx_managers is not None else 0)
+        quoi = _accorder(maximum or 0, "compte CX Manager actif", "comptes CX Manager actifs")
+        conseil = "Changez de forfait, ou suspendez un compte CX Manager, pour en ajouter un."
+    else:
+        raise ValueError(f"quota inconnu : {quota}")
+    if maximum is not None and actuel >= maximum:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Le forfait {plan.nom} permet {quoi}, et l'organisation en a déjà {actuel}. {conseil}",
+        )
 
 
 def construire_fonctionnalites(plan_connu: bool, codes_actifs: set[str]) -> list[dict]:

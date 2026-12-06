@@ -659,7 +659,7 @@ export interface StatsAdminResponse {
 }
 
 
-// ── Forfait & utilisation de l'organisation (informatif) ─────────────
+// ── Forfait & utilisation de l'organisation (agences et CX : ajout refusé au-delà ; avis : jamais bloqués) ─
 export interface QuotaUtilisation {
   actuel: number;
   /** null = illimité */

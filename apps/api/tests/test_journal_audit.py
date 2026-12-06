@@ -34,7 +34,7 @@ from app.models.feedback import Feedback
 from app.models.journal_audit import JournalAudit
 from app.models.organisation import Organisation
 from app.models.plan import Plan
-from app.services.plan_catalog import PLAN_GRATUIT_ID
+from tests.fabriques import PLAN_SANS_LIMITE_ID, forfait_sans_limite
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
 from app.services import journal_audit as journal
@@ -47,7 +47,7 @@ PIEGE_MDP = "Piege-MotDePasse-Secret-9!"
 PIEGE_NOUVEAU_MDP = "Autre-Piege-Secret-77!"
 PIEGE_TEL = "0612345678"
 PIEGE_AVIS = "TEXTE-AVIS-PIEGE-NE-DOIT-JAMAIS-APPARAITRE"
-PLAN_A, PLAN_B = PLAN_GRATUIT_ID, uuid.uuid4()
+PLAN_A, PLAN_B = PLAN_SANS_LIMITE_ID, uuid.uuid4()   # A : sans limite (le test crée agences et comptes, hors du sujet des quotas)
 
 
 @pytest.fixture(autouse=True)
@@ -80,7 +80,7 @@ def ctx():
     app.dependency_overrides[get_db] = base
 
     db = Session()
-    # Le forfait Gratuit (PLAN_A) existe déjà dans toute base de test (conftest.py, invariant du modèle).
+    forfait_sans_limite(db)                                  # PLAN_A
     db.add(Plan(id=PLAN_B, code="pro", nom="Pro", ordre=3))
     org_p = Organisation(id=uuid.uuid4(), nom="Plateforme", active=True, plan_id=PLAN_A)
     org_x = Organisation(id=uuid.uuid4(), nom="Client X", active=True, secteur_code="telecom", plan_id=PLAN_A)

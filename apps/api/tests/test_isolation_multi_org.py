@@ -36,6 +36,7 @@ from app.models.organisation import Organisation
 from app.models.qr_code import QRCode
 from app.models.utilisateur import Utilisateur
 from tests.base_de_test import creer_moteur_de_test
+from tests.fabriques import forfait_sans_limite
 
 REFUS = {403, 404}  # refus sécurisé : jamais 200
 
@@ -68,8 +69,9 @@ def ctx():
 
     db = Session()
     now = datetime.now(timezone.utc)
-    org_a = Organisation(id=uuid4(), nom="Client A", active=True)
-    org_b = Organisation(id=uuid4(), nom="Client B", active=True)
+    sans_limite = forfait_sans_limite(db)      # plusieurs agences et comptes par organisation : hors du sujet des quotas
+    org_a = Organisation(id=uuid4(), nom="Client A", active=True, plan_id=sans_limite)
+    org_b = Organisation(id=uuid4(), nom="Client B", active=True, plan_id=sans_limite)
     org_admin = Organisation(id=uuid4(), nom="Plateforme", active=True)
     db.add_all([org_a, org_b, org_admin]); db.flush()
 

@@ -25,6 +25,7 @@ from app.models.organisation import Organisation
 from app.models.qr_code import QRCode
 from app.models.recommandation import Recommandation
 from app.models.utilisateur import Utilisateur
+from tests.fabriques import forfait_sans_limite
 
 SECRET_A2 = "SECRET-AGENCE-A2-ne-doit-jamais-fuiter"
 TEL_A2 = "0611111111"
@@ -55,7 +56,8 @@ def construire_contexte():
 
     db = Session()
     now = datetime.now(timezone.utc)
-    org_a, org_b = (Organisation(id=uuid4(), nom=n, active=True) for n in ("Client A", "Client B"))
+    sans_limite = forfait_sans_limite(db)      # plusieurs agences par organisation : hors du sujet des quotas
+    org_a, org_b = (Organisation(id=uuid4(), nom=n, active=True, plan_id=sans_limite) for n in ("Client A", "Client B"))
     db.add_all([org_a, org_b]); db.flush()
     a1 = Agence(id=uuid4(), organisation_id=org_a.id, nom="Agence A1", ville="Lyon", active=True, seuil_alerte=70)
     a2 = Agence(id=uuid4(), organisation_id=org_a.id, nom="Agence A2", ville="Lille", active=True, seuil_alerte=70)

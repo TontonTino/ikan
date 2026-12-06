@@ -10,6 +10,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.services.plan_service import QUOTA_CX_MANAGERS, exiger_place_dans_le_forfait
 from app.api.deps import get_cx_or_admin, get_current_active_user, get_db
 from app.core import demo
 from app.core.security import get_password_hash
@@ -126,6 +127,7 @@ def create_utilisateur(
             raise HTTPException(status_code=404, detail="Organisation introuvable ou non autorisée")
         
         target_org_id = data.organisation_id
+        exiger_place_dans_le_forfait(db, target_org_id, QUOTA_CX_MANAGERS)
         # L'Admin peut rattacher l'utilisateur à une agence, uniquement de l'organisation cible.
         target_agence_id = data.agence_id
         if target_agence_id is not None:
@@ -226,6 +228,8 @@ def update_utilisateur(
     # modifié (None = désaffectation, autorisée). L'organisation n'est jamais modifiable ici.
     if updates.get("agence_id") is not None:
         verifier_agence_dans_organisation(db, updates["agence_id"], user.organisation_id)
+    if updates.get("active") is True and not user.active and user.role == UserRole.CX_MANAGER:   # réactivation : un CX actif de plus
+        exiger_place_dans_le_forfait(db, user.organisation_id, QUOTA_CX_MANAGERS)
     if "password" in updates and updates["password"]:
         updates["mot_de_passe_hash"] = get_password_hash(updates.pop("password"))
 
