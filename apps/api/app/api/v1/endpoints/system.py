@@ -72,13 +72,13 @@ def get_roles_permissions(
             "nom_affichage": "Administrateur",
             "description": "Accès global et configuration complète de la plateforme.",
             "droits": [
-                "Créer des organisations, puis modifier ou supprimer celles qu'il a créées (la suppression retire aussi leurs agences, comptes et avis clients)",
+                "Créer des organisations, puis modifier, désactiver ou réactiver celles qu'il a créées",
                 "Créer, modifier et suspendre les comptes CX Manager (création et modification des responsables d'agence : réservées au CX Manager)",
                 "Consulter la facturation et changer manuellement le forfait d'une organisation (changement tracé, avec motif)",
-                "Configurer le seuil d'alerte de satisfaction d'une agence (droit prévu par l'API, sans écran dédié dans l'interface actuelle)",
+                "Configurer le seuil d'alerte de satisfaction des agences des organisations qu'il a créées (droit prévu par l'API, sans écran dédié dans l'interface actuelle)",
                 "Enregistrer les paramètres généraux de la plateforme (valeurs enregistrées, pas encore appliquées)",
-                "Consulter la vue structurelle de la plateforme (organisations, agences, comptes, forfaits) — aucun accès aux données clients ni aux statistiques de satisfaction",
-                "Ne gère pas directement les agences : création, modification, désactivation et suppression sont réservées au CX Manager"
+                "Consulter et exporter (fichier JSON) la vue structurelle de la plateforme (organisations, agences, comptes, forfaits) — aucun accès aux données clients ni aux statistiques de satisfaction",
+                "Ne gère pas directement les agences ni leurs QR codes : création, modification, désactivation et suppression sont réservées au CX Manager"
             ]
         },
         {
@@ -88,10 +88,12 @@ def get_roles_permissions(
             "droits": [
                 "Consulter les indicateurs de l'organisation et comparer les agences",
                 "Consulter les avis clients de toutes les agences et leur analyse automatique (ton, gravité)",
-                "Créer et suivre des problèmes à traiter et des actions à mener",
-                "Consulter les alertes, les suggestions des clients et les demandes de rappel",
-                "Gérer les agences, leurs QR codes et les comptes des responsables d'agence",
-                "Consulter la veille des réseaux sociaux et exporter les statistiques"
+                "Créer et suivre des problèmes à traiter, définir les actions à mener, fixer le délai de traitement et vérifier qu'un problème est réellement réglé",
+                "Consulter les alertes de satisfaction et configurer le seuil d'alerte des agences (droit prévu par l'API, sans écran dédié dans l'interface actuelle)",
+                "Consulter les suggestions des clients et mettre à jour leur statut",
+                "Consulter les demandes de rappel et enregistrer une réponse au client, ce qui traite la demande",
+                "Gérer les agences, leurs QR codes, leurs catégories d'avis et les comptes des responsables d'agence",
+                "Consulter la veille des réseaux sociaux"
             ]
         },
         {
@@ -100,10 +102,12 @@ def get_roles_permissions(
             "description": "Traite au quotidien les avis clients de son agence.",
             "droits": [
                 "Consulter les avis clients de son agence et les prendre en charge",
-                "Créer et suivre des problèmes à traiter et des actions à mener pour son agence",
+                "Créer et suivre des problèmes à traiter pour son agence, et terminer les actions dont il est responsable",
                 "Consulter les alertes de satisfaction de son agence",
                 "Mettre à jour le statut des suggestions de son agence",
-                "Traiter les demandes de rappel des clients"
+                "Traiter les demandes de rappel des clients de son agence",
+                "Créer des catégories d'avis pour son agence et modifier celles qu'il a créées",
+                "Consulter et exporter (fichier JSON) les statistiques de son agence"
             ]
         }
     ]

@@ -12,7 +12,7 @@ import type { ActionCorrective, IssueStatut, UserRole } from '../types';
 // à changer si cette décision évolue (le bouton ne s'affiche qu'aux rôles listés ; aucun bouton grisé sans explication).
 export const ROLES_DEFINIR_ACTION: readonly UserRole[] = ['cx_manager'];
 export const ROLES_TERMINER_ACTION: readonly UserRole[] = ['cx_manager', 'agency_manager'];
-/** Vérifier qu'un problème est réellement réglé : le CX Manager seul (décision de parcours ; l'API le permet encore à l'Agency Manager, voir PR 3). */
+/** Vérifier qu'un problème est réellement réglé : le CX Manager seul (l'API applique la même règle : POST /issues/{id}/verifier). */
 export const ROLES_VERIFIER_RESOLUTION: readonly UserRole[] = ['cx_manager'];
 
 /** Statuts où définir une action a un sens. « Résolu » / « Vérifié » : réouverture et annulation viennent plus tard, rien n'est proposé. */
@@ -21,8 +21,8 @@ export const STATUTS_DEFINIR_ACTION: readonly IssueStatut[] = ['ouverte', 'reouv
 export const peutDefinirAction = (role: UserRole | undefined, statut: IssueStatut): boolean =>
   !!role && ROLES_DEFINIR_ACTION.includes(role) && STATUTS_DEFINIR_ACTION.includes(statut);
 /**
- * Terminer une action : le CX Manager toujours ; l'Agency Manager seulement SES actions (celles dont il est le responsable). Décision de parcours, appliquée par l'interface :
- * l'API laisse encore tout Agency Manager de l'agence terminer (à durcir côté serveur dans une PR d'intégrité).
+ * Terminer une action : le CX Manager toujours ; l'Agency Manager seulement SES actions (celles dont il est le responsable). L'API applique
+ * la même règle (POST /issues/{id}/actions/{id}/terminer : un autre Agency Manager reçoit 403).
  */
 export const peutTerminerAction = (role: UserRole | undefined, responsableId?: string | null, moiId?: string): boolean => {
   if (!role || !ROLES_TERMINER_ACTION.includes(role)) return false;

@@ -75,7 +75,7 @@ MATRICE: dict[tuple[str, str], object] = {
     ("GET", f"{V1}/organisations/{{org_id}}"): AD_, ("PATCH", f"{V1}/organisations/{{org_id}}"): AD_,
     ("PATCH", f"{V1}/organisations/{{org_id}}/plan"): AD_,
     # --- Agences et catégories ---
-    ("GET", f"{V1}/agences/"): TOUS, ("GET", f"{V1}/agences/contexte"): CX_, ("POST", f"{V1}/agences/"): CXAD,
+    ("GET", f"{V1}/agences/"): TOUS, ("GET", f"{V1}/agences/contexte"): CX_, ("POST", f"{V1}/agences/"): CX_,
     ("GET", f"{V1}/agences/{{agence_id}}"): CA, ("PATCH", f"{V1}/agences/{{agence_id}}"): CX_,
     ("PATCH", f"{V1}/agences/{{agence_id}}/photo"): CA, ("DELETE", f"{V1}/agences/{{agence_id}}"): CX_,
     ("GET", f"{V1}/agences/{{agence_id}}/categories"): CA, ("POST", f"{V1}/agences/{{agence_id}}/categories"): CA,
@@ -182,7 +182,6 @@ ECARTS_404_AVANT_403 = {
     ("GET", f"{V1}/agences/{{agence_id}}"), ("GET", f"{V1}/agences/{{agence_id}}/categories"),
     ("POST", f"{V1}/agences/{{agence_id}}/categories"), ("PATCH", f"{V1}/agences/{{agence_id}}/categories/{{categorie_id}}"),
     ("DELETE", f"{V1}/agences/{{agence_id}}/categories/{{categorie_id}}"), ("GET", f"{V1}/agences/{{agence_id}}/activite"),
-    ("PATCH", f"{V1}/agences/{{agence_id}}"), ("DELETE", f"{V1}/agences/{{agence_id}}"),
 }
 CORPS_INVALIDE = {"champ_inexistant_pour_provoquer_un_422": [1, 2, 3]}
 METHODES = ("get", "post", "put", "patch", "delete")
@@ -435,7 +434,7 @@ def test_autre_organisation_ou_autre_agence_ne_voit_jamais_l_objet(resultats):
 
 
 def test_ecarts_connus_restent_documentes(resultats):
-    """Les 8 routes « agence » où l'administrateur (rôle refusé) reçoit 404 avant 403 pour un identifiant inexistant."""
+    """Les 6 routes « agence » où l'administrateur (rôle refusé) reçoit 404 avant 403 pour un identifiant inexistant."""
     for cle in ECARTS_404_AVANT_403:
         obs = [o for o in resultats[cle][0] if o["identite"] == AD and o["phase"] == "role_refuse"]
         assert obs and obs[0]["statut"] == 404, f"{_nom(cle)} : écart corrigé ? retirer l'entrée de ECARTS_404_AVANT_403"
