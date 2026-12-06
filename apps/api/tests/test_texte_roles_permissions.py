@@ -94,3 +94,14 @@ def test_les_categories_d_avis_sont_citees():
     assert deps.get_current_active_user in dependances(agences.create_categorie)
     assert "catégories" in droits("cx_manager")
     assert "catégories" in droits("agency_manager")
+
+
+def test_les_parametres_generaux_disent_lequel_est_applique():
+    """Seule la durée de conservation est lue par le code (case de consentement et purge des coordonnées, parametres_systeme) :
+    le texte ne peut plus dire que TOUS les paramètres sont « pas encore appliqués »."""
+    from app.services import parametres_systeme, purge_coordonnees
+
+    assert purge_coordonnees.retention_mois_affichee is parametres_systeme.retention_mois_affichee
+    texte = droits("admin")
+    assert "valeurs enregistrées, pas encore appliquées" not in texte
+    assert "durée de conservation" in texte and "appliquée" in texte
