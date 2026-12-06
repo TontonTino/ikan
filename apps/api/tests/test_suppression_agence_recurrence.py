@@ -29,7 +29,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete
 from sqlalchemy.orm import sessionmaker
 
-from app.api.deps import get_cx_or_admin
+from app.api.deps import get_cx_manager
 from app.db.session import get_db
 from app.main import app
 from app.models.agence import Agence
@@ -80,12 +80,12 @@ def donnees():
     cx = SimpleNamespace(id=uuid.uuid4(), role=UserRole.CX_MANAGER, active=True,
                          agence_id=None, organisation_id=org)
     app.dependency_overrides[get_db] = _override_get_db
-    app.dependency_overrides[get_cx_or_admin] = lambda: cx
+    app.dependency_overrides[get_cx_manager] = lambda: cx
     try:
         yield SimpleNamespace(org=org, agence_x=ag_x, agence_z=ag_z, racine=racine, occurrence=occurrence)
     finally:
         app.dependency_overrides.pop(get_db, None)
-        app.dependency_overrides.pop(get_cx_or_admin, None)
+        app.dependency_overrides.pop(get_cx_manager, None)
         nettoyage = _SessionTest()
         nettoyage.execute(delete(Issue).where(Issue.organisation_id == org))
         nettoyage.execute(delete(Agence).where(Agence.organisation_id == org))

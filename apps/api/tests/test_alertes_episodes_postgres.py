@@ -399,7 +399,7 @@ def test_les_dates_lues_depuis_postgres_ont_un_fuseau(pg, donnees, application):
 @pytest.fixture()
 def suppression(pg, donnees):
     """Le vrai routeur de suppression d'agence (app.main), authentifié en CX Manager de l'organisation A, sur la base jetable."""
-    from app.api.deps import get_cx_or_admin
+    from app.api.deps import get_cx_manager
     from app.main import app as app_reelle
 
     cx = type("CX", (), {})()
@@ -413,12 +413,12 @@ def suppression(pg, donnees):
             db.close()
 
     app_reelle.dependency_overrides[get_db] = override_db
-    app_reelle.dependency_overrides[get_cx_or_admin] = lambda: cx
+    app_reelle.dependency_overrides[get_cx_manager] = lambda: cx
     try:
         yield lambda agence_id: TestClient(app_reelle, raise_server_exceptions=False).delete(f"/api/v1/agences/{agence_id}")
     finally:
         app_reelle.dependency_overrides.pop(get_db, None)
-        app_reelle.dependency_overrides.pop(get_cx_or_admin, None)
+        app_reelle.dependency_overrides.pop(get_cx_manager, None)
 
 
 def _purger_les_avis(pg, agence_id):
