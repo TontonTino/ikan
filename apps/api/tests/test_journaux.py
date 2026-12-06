@@ -241,7 +241,7 @@ def test_toutes_les_taches_planifiees_et_journalisees_sans_print(caplog, capsys)
     with caplog.at_level(logging.INFO, logger="ikan.planificateur"):
         planifiees = planificateur.planifier_taches(planif)
 
-    attendues = ["degradation_paiement_echoue", "alertes_quota", "reprise_analyses_ia"]
+    attendues = ["purge_coordonnees", "degradation_paiement_echoue", "alertes_quota", "reprise_analyses_ia"]
     assert planifiees == attendues and list(planif.taches) == attendues and planif.running
     assert planif.taches["reprise_analyses_ia"][2] == {"replace_existing": True, "max_instances": 1, "coalesce": True}
     messages = [r.getMessage() for r in caplog.records]
@@ -254,7 +254,7 @@ def test_echec_de_planification_journalise_en_erreur_sans_bloquer_les_autres(cap
     with caplog.at_level(logging.INFO, logger="ikan.planificateur"):
         planifiees = planificateur.planifier_taches(planif)
 
-    assert planifiees == ["degradation_paiement_echoue", "reprise_analyses_ia"]
+    assert planifiees == ["purge_coordonnees", "degradation_paiement_echoue", "reprise_analyses_ia"]
     erreurs = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert len(erreurs) == 1
     assert "alertes_quota" in erreurs[0].getMessage() and erreurs[0].exc_info is not None
@@ -268,7 +268,7 @@ def test_echec_d_import_d_une_tache_journalise_avec_son_nom(caplog, monkeypatch)
     taches = (planificateur.TachePlanifiee("tache_cassee", "essai", import_impossible), *planificateur.TACHES)
     with caplog.at_level(logging.ERROR, logger="ikan.planificateur"):
         planifiees = planificateur.planifier_taches(PlanificateurFactice(), taches)
-    assert "tache_cassee" not in planifiees and len(planifiees) == 3
+    assert "tache_cassee" not in planifiees and len(planifiees) == len(planificateur.TACHES)
     assert any("tache_cassee" in r.getMessage() for r in caplog.records)
 
 

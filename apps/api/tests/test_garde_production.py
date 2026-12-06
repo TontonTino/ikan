@@ -201,12 +201,16 @@ def test_l_autorisation_explicite_permet_le_demarrage_local_volontaire(monkeypat
 SANS_GARDE_BLOQUANTE = {
     "scripts/create_stripe_products.py": "n'ouvre aucune connexion à la base (écrit uniquement dans Stripe)",
     "scripts/creer_admin.py": "faite pour la production : avertissement explicite (avertir_si_production) au lieu d'un blocage",
+    "scripts/purger_coordonnees.py": "purge faite pour la production (promesse « conservé N mois ») : SIMULATION par défaut, "
+    "effacement seulement avec --executer ; avertissement explicite (avertir_si_production) au lieu d'un blocage",
     "scripts/verifier_mot_de_passe_demo.py": "contrôle fait pour la production, en LECTURE SEULE (transaction READ ONLY, toujours "
     "annulée) : avertissement explicite (avertir_si_production) au lieu d'un blocage",
     "scripts/extraire_avis_a_etiqueter.py": "extraction d'avis anonymisés faite pour la production, en LECTURE SEULE "
     "(transaction READ ONLY, toujours annulée) : avertissement explicite (avertir_si_production) au lieu d'un blocage",
 }
-AVEC_AVERTISSEMENT = {"scripts/creer_admin.py", "scripts/verifier_mot_de_passe_demo.py", "scripts/extraire_avis_a_etiqueter.py"}
+AVEC_AVERTISSEMENT = {
+    "scripts/creer_admin.py", "scripts/verifier_mot_de_passe_demo.py", "scripts/extraire_avis_a_etiqueter.py", "scripts/purger_coordonnees.py",
+}
 # Scripts autorisés sur la production parce qu'ils n'écrivent rien : la lecture seule est vérifiée ci-dessous, pas seulement déclarée.
 EN_LECTURE_SEULE = {"scripts/verifier_mot_de_passe_demo.py", "scripts/extraire_avis_a_etiqueter.py"}
 

@@ -36,6 +36,14 @@ class TachePlanifiee:
     options: dict[str, Any] = field(default_factory=lambda: {"replace_existing": True})
 
 
+def _purge_coordonnees() -> tuple[Callable[..., Any], Any]:
+    from apscheduler.triggers.cron import CronTrigger
+
+    from app.services.purge_coordonnees import executer_purge_planifiee
+
+    return executer_purge_planifiee, CronTrigger(hour=2, minute=0)
+
+
 def _degradation_paiement_echoue() -> tuple[Callable[..., Any], Any]:
     from apscheduler.triggers.cron import CronTrigger
 
@@ -61,6 +69,9 @@ def _reprise_analyses_ia() -> tuple[Callable[..., Any], Any]:
 
 
 TACHES: tuple[TachePlanifiee, ...] = (
+    # Promesse faite au client (« conservé N mois ») : simulation par défaut, effacement si PURGE_MODE=reelle.
+    TachePlanifiee("purge_coordonnees", "purge des coordonnées échues des demandes de contact, tous les jours à 2 h (UTC)",
+                   _purge_coordonnees, {"replace_existing": True, "max_instances": 1, "coalesce": True}),
     TachePlanifiee(
         "degradation_paiement_echoue", "dégradation des forfaits en échec de paiement, tous les jours à 3 h (UTC)", _degradation_paiement_echoue
     ),

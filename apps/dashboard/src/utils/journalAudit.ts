@@ -26,6 +26,8 @@ export const LIBELLES_ACTION: Record<string, string> = {
   'alerte_episode.ouvert': 'Alerte de seuil ouverte',
   'alerte_episode.termine': 'Alerte de seuil terminée',
   'alerte_episode.pris_en_charge': 'Alerte de seuil prise en charge',
+  'donnees.purge_simulee': 'Purge des coordonnées simulée (rien effacé)',
+  'donnees.coordonnees_effacees': 'Coordonnées de clients effacées (durée de conservation écoulée)',
 };
 
 export const LIBELLES_RESULTAT: Record<string, string> = { succes: 'Réussie', refus: 'Refusée' };
