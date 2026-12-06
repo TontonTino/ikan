@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     LOG_FORMAT: Literal["json", "texte"] | None = None
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
+    # Purge des coordonnées des demandes de contact (app/services/purge_coordonnees.py), chaque nuit : `simulation` compte sans rien
+    # modifier ; `reelle` efface. Défaut : simulation. Passer à `reelle` seulement après avoir lu les bilans de simulation.
+    PURGE_MODE: Literal["simulation", "reelle"] = "simulation"
+
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     DEBUG: bool = True

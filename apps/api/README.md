@@ -52,6 +52,14 @@ dans chaque ligne journalisée pendant la requête : avec la valeur lue dans le 
 correspondantes (requêtes Logs Insights : `docs/exploitation/surveillance.md`). E-mails et téléphones sont masqués dans
 chaque ligne, traces d'erreur comprises.
 
+## Purge des coordonnées
+
+Le formulaire promet au client que son numéro « sera conservé N mois ». À l'échéance, `app/services/purge_coordonnees.py`
+efface le nom, le téléphone et l'e-mail de la demande de contact (la demande et l'avis restent ; `coordonnees_effacees_le` date
+l'effacement). Chaque nuit à 2 h (UTC), en mode `PURGE_MODE` : `simulation` par défaut (compte, ne modifie rien), `reelle` pour
+effacer. À la demande : `python scripts/purger_coordonnees.py` (simulation) ou `--executer`. Règles et activation :
+`docs/exploitation/purge-coordonnees.md`.
+
 ## Tests
 
 ```

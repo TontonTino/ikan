@@ -161,9 +161,10 @@ def tous(pg, agence_ids):
 
 # ── Migration ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_la_tete_alembic_est_unique_et_c_est_la_034():
+def test_la_tete_alembic_est_unique_et_la_034_reste_dans_la_chaine():
     scripts = ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini")))
-    assert scripts.get_heads() == [REV]
+    assert scripts.get_heads() == ["035_demande_contact_effacement"]       # la 035 (purge des coordonnées) suit la 034
+    assert scripts.get_revision("035_demande_contact_effacement").down_revision == REV
     assert scripts.get_revision(REV).down_revision == REV_PRECEDENTE
 
 
@@ -286,8 +287,8 @@ def test_upgrade_downgrade_re_upgrade_avec_donnees_et_aucune_autre_table_touchee
     assert comptes() == (avant_comptes[0], avant_comptes[1], avant_comptes[2], avant_comptes[3], avant_comptes[4]), "aucune donnée existante ne doit bouger"
     schema_033 = _schema_hors_episodes(pg)
 
-    r = alembic("upgrade", "head")                                         # ── re-upgrade
-    assert r.returncode == 0, r.stdout + r.stderr
+    r = alembic("upgrade", REV)                                            # ── re-upgrade de la 034 SEULE (les suivantes, ex. 035,
+    assert r.returncode == 0, r.stdout + r.stderr                          #    modifient d'autres tables : hors du sujet de ce test)
     with pg.connect() as c:
         assert _existe(c)
         assert c.execute(sa.text("SELECT count(*) FROM alerte_episodes")).scalar() == 0, "la table naît VIDE : aucun passé fabriqué"
@@ -297,7 +298,9 @@ def test_upgrade_downgrade_re_upgrade_avec_donnees_et_aucune_autre_table_touchee
         s.add(_nouvel_episode(donnees, 2)); s.commit()
     assert len(ouverts(pg, [donnees["agences_a"][2]])) == 1
 
-    r = alembic("upgrade", "head")                                         # rejouer la tête est sans effet
+    r = alembic("upgrade", REV)                                            # rejouer la 034 est sans effet
+    assert r.returncode == 0, r.stdout + r.stderr
+    r = alembic("upgrade", "head")                                         # puis la tête (migrations suivantes)
     assert r.returncode == 0, r.stdout + r.stderr
 
 

@@ -52,11 +52,15 @@ ALERTE_EPISODE_OUVERT = "alerte_episode.ouvert"                            # év
 ALERTE_EPISODE_PRIS_EN_CHARGE = "alerte_episode.pris_en_charge"           # un Agency Manager prend une alerte de seuil en charge (acteur humain ; jamais son commentaire)
 ALERTE_EPISODE_TERMINE = "alerte_episode.termine"                          # événement SYSTÈME : les données montrent la fin du dépassement
 
+# Purge des coordonnées des demandes de contact (app/services/purge_coordonnees.py) : acteur « système », une ligne par organisation.
+PURGE_SIMULEE = "donnees.purge_simulee"                                    # mode simulation : ce qui SERAIT effacé, rien n'est modifié
+COORDONNEES_EFFACEES = "donnees.coordonnees_effacees"                      # mode réel : un lot de coordonnées effacées
+
 CODES_ACTION = (
     ORGANISATION_CREEE, ORGANISATION_MODIFIEE, ORGANISATION_DESACTIVEE, ORGANISATION_REACTIVEE, FORFAIT_MODIFIE, COMPTE_CREE, COMPTE_MODIFIE,
     COMPTE_SUSPENDU, COMPTE_ADMIN_CREE, COMPTE_MOT_DE_PASSE_REINITIALISE, COMPTE_MOT_DE_PASSE_MODIFIE, AGENCE_CREEE, AGENCE_MODIFIEE, AGENCE_SUPPRIMEE, QR_SUPPRIME, PARAMETRES_MODIFIES,
     REFUS_DERNIER_ADMIN, CONNEXION_ECHOUEE, CONNEXION_LIMITEE, ALERTE_EPISODE_OUVERT, ALERTE_EPISODE_TERMINE,
-    ALERTE_EPISODE_PRIS_EN_CHARGE,
+    ALERTE_EPISODE_PRIS_EN_CHARGE, PURGE_SIMULEE, COORDONNEES_EFFACEES,
 )
 
 ROLE_ANONYME = "anonyme"
