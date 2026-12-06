@@ -40,6 +40,13 @@ METRIQUES = {
     "cx_managers": ("cx_managers", "CX Managers"),
 }
 
+# Ce que le quota atteint (100 %) change vraiment, par code de métrique (plan_service.exiger_place_dans_le_forfait).
+CONSEQUENCE_A_100 = {
+    "agences": "Aucune nouvelle agence ne peut être ajoutée ni réactivée sans changer de forfait.",
+    "cx_managers": "Aucun nouveau compte CX Manager ne peut être ajouté ni réactivé sans changer de forfait.",
+    "feedbacks": "Les avis de vos clients continuent d'être reçus et analysés : ils ne sont jamais bloqués.",
+}
+
 
 def _debut_cycle() -> date:
     """Premier jour du mois calendaire courant — l'anti-spam repart à zéro chaque mois."""
@@ -64,11 +71,15 @@ def _destinataires_cx_manager(db: Session, organisation_id) -> list[str]:
     return [u.email for u in utilisateurs if u.email]
 
 
-def _construire_email(org_nom: str, libelle_metrique: str, actuel: int, max_: int, seuil: int) -> tuple[str, str]:
+def _construire_email(org_nom: str, libelle_metrique: str, actuel: int, max_: int, seuil: int,
+                      metrique: str | None = None) -> tuple[str, str]:
     pourcentage = round(actuel / max_ * 100) if max_ else 0
     if seuil >= 100:
         sujet = f"Quota atteint — {libelle_metrique} ({org_nom})"
         intro = f"Le quota <strong>{libelle_metrique}</strong> de votre forfait est atteint."
+        consequence = CONSEQUENCE_A_100.get(metrique or "")
+        if consequence:
+            intro += f" {consequence}"
     else:
         sujet = f"Quota bientôt atteint — {libelle_metrique} ({org_nom})"
         intro = f"Le quota <strong>{libelle_metrique}</strong> de votre forfait approche de sa limite."
@@ -116,7 +127,7 @@ def _traiter_organisation(db: Session, org: Organisation, cycle: date) -> None:
             logger.info(f"[alertes quota] Aucun CX Manager actif pour l'organisation {org.id}, alerte {metrique}@{seuil} ignorée")
             continue
 
-        sujet, corps_html = _construire_email(org.nom, libelle, actuel, max_, seuil)
+        sujet, corps_html = _construire_email(org.nom, libelle, actuel, max_, seuil, metrique=metrique)
         au_moins_un_envoi_reussi = False
         for email in destinataires:
             if envoyer_email(email, sujet, corps_html):

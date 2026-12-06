@@ -21,6 +21,19 @@ def test_construire_email_seuil_100():
     assert "100%" in corps
 
 
+def test_a_100_pour_cent_l_email_dit_ce_qui_est_bloque_et_ce_qui_ne_l_est_jamais():
+    _, agences = job._construire_email("Org", "Agences", 1, 1, 100, metrique="agences")
+    _, cx = job._construire_email("Org", "CX Managers", 1, 1, 100, metrique="cx_managers")
+    _, avis = job._construire_email("Org", "Avis clients reçus ce mois-ci", 20, 20, 100, metrique="feedbacks")
+    assert "Aucune nouvelle agence" in agences and "Aucun nouveau compte CX Manager" in cx
+    assert "jamais bloqués" in avis and "Aucune nouvelle agence" not in avis
+
+
+def test_a_80_pour_cent_l_email_n_annonce_aucun_blocage():
+    _, corps = job._construire_email("Org", "Agences", 1, 1, 80, metrique="agences")
+    assert "Aucune nouvelle agence" not in corps
+
+
 def test_construire_email_seuil_80():
     sujet, corps = job._construire_email("Pharmacie Wend-Panga", "Feedbacks ce mois-ci", 16, 20, 80)
     assert "bientôt" in sujet.lower()
