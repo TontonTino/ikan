@@ -317,6 +317,7 @@ ENTREES = [
     ("scripts/clear_demo_veille_urls.py", "main"),
     ("scripts/demo_remettre_a_zero.py", "main"),
     ("scripts/renseigner_coordonnees_agences.py", "main"),
+    ("scripts/seed_equipe_demo.py", "main"),
 ]
 
 

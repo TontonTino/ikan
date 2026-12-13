@@ -16,6 +16,7 @@ import {
   ShieldCheckIcon,
   StoreIcon,
   TargetIcon,
+  TrendingUpIcon,
   UsersIcon,
 } from '../common/Icons';
 import { LIBELLES } from '../../utils/vocabulaire';
@@ -63,6 +64,10 @@ export const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/actions': MANAGERS,
   '/issues': MANAGERS,
   '/veille': ['cx_manager'],
+  // Mode Équipe (écoute anonyme des employés) : direction du siège, en attendant les rôles Responsable RH et Manager d'unité.
+  '/equipe': ['cx_manager'],
+  '/equipe/croisement': ['cx_manager'],
+  '/equipe/ecoute': ['cx_manager'],
   '/admin/dashboard': ['admin'],
   '/admin/statistiques': ['admin'],
   '/admin/organisations': ['admin'],
@@ -124,6 +129,14 @@ export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
         { path: '/alertes', label: 'Alertes', icon: <BellIcon size={18} /> },
         { path: '/issues', label: 'Problèmes à traiter', icon: <ActivityIcon size={18} /> },
         { path: '/actions', label: LIBELLES.actionPluriel, icon: <TargetIcon size={18} /> },
+      ],
+    },
+    {
+      title: 'ÉQUIPES',
+      items: [
+        { path: '/equipe', label: 'Écoute des équipes', icon: <UsersIcon size={18} /> },
+        { path: '/equipe/croisement', label: 'Équipes et clients', icon: <TrendingUpIcon size={18} /> },
+        { path: '/equipe/ecoute', label: 'Idées et actions', icon: <LightbulbIcon size={18} /> },
       ],
     },
     {

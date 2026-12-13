@@ -35,8 +35,14 @@ from app.models.historique_issue import HistoriqueIssue
 from app.models.alerte_quota_envoyee import AlerteQuotaEnvoyee
 from app.models.changement_plan import ChangementPlan
 from app.models.stripe_event_traite import StripeEventTraite
+from app.models.equipe import EquipeUnite, EquipeReponse, EquipeIdee, EquipeAction, EquipeRetour
 
 __all__ = [
+    "EquipeUnite",
+    "EquipeReponse",
+    "EquipeIdee",
+    "EquipeAction",
+    "EquipeRetour",
     # Enums
     "UserRole",
     "SentimentType",

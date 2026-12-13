@@ -163,7 +163,8 @@ def tous(pg, agence_ids):
 
 def test_la_tete_alembic_est_unique_et_la_034_reste_dans_la_chaine():
     scripts = ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini")))
-    assert scripts.get_heads() == ["035_demande_contact_effacement"]       # la 035 (purge des coordonnées) suit la 034
+    assert scripts.get_heads() == ["036_mode_equipe"]       # la 035 (purge des coordonnées) suit la 034, puis la 036 (mode Équipe)
+    assert scripts.get_revision("036_mode_equipe").down_revision == "035_demande_contact_effacement"
     assert scripts.get_revision("035_demande_contact_effacement").down_revision == REV
     assert scripts.get_revision(REV).down_revision == REV_PRECEDENTE
 

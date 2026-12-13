@@ -1,0 +1,257 @@
+---
+/**
+ * Baromètre anonyme des employés — IKAN AI Équipe
+ * URL : /equipe/{code}  (affiche QR d'une équipe, ou lien posté dans son groupe WhatsApp)
+ *
+ * Anonymat : la page ne demande ni nom, ni numéro, ni compte. Elle n'envoie que le métier, les notes, un commentaire facultatif
+ * (masqué par l'API avant l'enregistrement) et une note eNPS facultative. Une marque locale (localStorage) évite qu'un même
+ * téléphone réponde deux fois dans le mois ; elle n'est jamais envoyée.
+ */
+import FeedbackLayout from '../../layouts/FeedbackLayout.astro';
+import { ipVisiteur } from '../../utils/securite';
+import { adresseApi } from '../../../serveur/adresse-api.mjs';
+
+const { code } = Astro.params;
+const SSR_API_URL = adresseApi(import.meta.env.PUBLIC_API_URL, import.meta.env.PROD);
+const cleanCode = (code || '').trim();
+
+let donnees: any = null;
+let erreur: string | null = null;
+if (!cleanCode) {
+  erreur = "Ce lien ne contient pas de code d'équipe.";
+} else {
+  try {
+    const entetesApi: Record<string, string> = {};
+    const secretSsr = process.env.SSR_FORWARD_SECRET;
+    const ip = ipVisiteur(Astro.request.headers.get('x-forwarded-for'), Astro.clientAddress, Number(process.env.TRUSTED_PROXY_HOPS || 0));
+    if (secretSsr && ip) {
+      entetesApi['X-Ikan-Ssr-Secret'] = secretSsr;
+      entetesApi['X-Ikan-Client-Ip'] = ip;
+    }
+    const res = await fetch(`${SSR_API_URL}/equipe/public/${encodeURIComponent(cleanCode)}`, { signal: AbortSignal.timeout(3000), headers: entetesApi });
+    if (res.ok) donnees = await res.json();
+    else if (res.status === 404) erreur = "Ce lien n'est pas valide. Scannez à nouveau l'affiche de votre équipe.";
+    else erreur = 'Le service est momentanément indisponible. Réessayez dans quelques minutes.';
+  } catch {
+    erreur = 'Le service est momentanément indisponible. Réessayez dans quelques minutes.';
+  }
+}
+if (erreur) Astro.response.status = donnees ? 200 : 404;
+// Données du questionnaire pour le script de la page : JSON échappé (aucun « < » ne peut fermer la balise).
+const json = JSON.stringify(donnees ?? {}).replace(/</g, '\\u003c');
+---
+
+<FeedbackLayout title={donnees?.unite ? `Baromètre — ${donnees.unite}` : 'IKAN AI — Baromètre des équipes'}>
+  <div class="eq" data-api-url={SSR_API_URL} data-code={cleanCode}>
+    <header class="eq-hero">
+      <img src="/ikanai-logo-stacked-white.png" alt="IKAN AI" class="eq-logo" width="96" height="60" />
+      <p class="eq-unite">{donnees?.unite ?? 'Baromètre des équipes'}</p>
+      <h1>Votre avis compte. Il reste anonyme.</h1>
+    </header>
+
+    <main class="eq-carte" id="eq-ecran" aria-live="polite">
+      {erreur ? (
+        <section class="eq-etape">
+          <h2>Lien non reconnu</h2>
+          <p>{erreur}</p>
+        </section>
+      ) : (
+        <noscript><p>Activez JavaScript pour répondre au baromètre.</p></noscript>
+      )}
+    </main>
+    <p class="eq-pied">IKAN AI Équipe · aucune donnée personnelle demandée</p>
+  </div>
+  <script type="application/json" id="eq-donnees" set:html={json}></script>
+</FeedbackLayout>
+
+<style is:global>
+  .eq { min-height: 100dvh; background: var(--color-bg); color: var(--color-encre); font-family: 'Poppins', system-ui, sans-serif; }
+  .eq-hero { background: var(--color-encre); color: #fff; padding: 28px 20px 64px; text-align: center; }
+  .eq-logo { height: 52px; width: auto; }
+  .eq-unite { margin: 14px 0 4px; color: var(--color-citron); font-weight: 600; font-size: 15px; }
+  .eq-hero h1 { margin: 0 auto; max-width: 22ch; font-size: 24px; line-height: 1.2; font-weight: 700; }
+  .eq-carte { max-width: 480px; margin: -44px auto 0; padding: 0 16px; }
+  .eq-etape { background: var(--color-surface); border-radius: 20px; padding: 22px 20px; box-shadow: 0 10px 30px rgba(2, 48, 45, 0.12); }
+  .eq-etape h2 { margin: 6px 0 10px; font-size: 20px; line-height: 1.3; }
+  .eq-etape p { font-size: 15px; line-height: 1.55; }
+  .eq-compteur { font-size: 13px; color: var(--color-text-2); }
+  .eq-prog { height: 6px; border-radius: 9px; background: var(--color-bon-fond); overflow: hidden; margin: 8px 0 4px; }
+  .eq-prog i { display: block; height: 100%; background: var(--color-marque); transition: width .2s; }
+  
+  .eq-promesse + p { margin-top: 14px; }
+  .eq-promesse { background: var(--color-bon-fond); color: var(--color-bon-texte); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+  .eq-choix { display: grid; gap: 10px; margin: 16px 0; }
+  .eq-choix button, .eq-visages button, .eq-enps button {
+    font: inherit; color: var(--color-encre); background: var(--color-bg); border: 2px solid transparent; border-radius: 14px; cursor: pointer;
+  }
+  .eq-choix button { min-height: 52px; padding: 12px 14px; text-align: left; font-weight: 600; }
+  .eq-visages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 18px 0; }
+  .eq-visages button { min-height: 80px; padding: 8px 2px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .eq-enps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 16px 0 6px; }
+  .eq-enps button { min-height: 46px; font-weight: 700; }
+  .eq-choix button[aria-pressed='true'], .eq-visages button[aria-pressed='true'], .eq-enps button[aria-pressed='true'] {
+    border-color: var(--color-accent); background: #FBEEE9;
+  }
+  .eq-bornes { display: flex; justify-content: space-between; font-size: 12px; color: var(--color-text-2); }
+  .eq-etape textarea, .eq-etape select {
+    width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--color-encre); background: #fff;
+    border: 1px solid var(--color-border); border-radius: 12px; padding: 12px;
+  }
+  .eq-etape textarea { min-height: 120px; resize: vertical; }
+  .eq-apercu { font-size: 13px; color: var(--color-text-2); margin-top: 8px; }
+  .eq-masque { background: var(--color-critique-fond); color: var(--color-critique-texte); border-radius: 6px; padding: 0 4px; font-weight: 600; }
+  .eq-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .eq-actions button { flex: 1; min-height: 48px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  .eq-principal { background: var(--color-accent); color: #fff; border: 0; }
+  .eq-principal:hover { background: var(--color-accent-hover); }
+  .eq-principal:disabled { opacity: .5; cursor: not-allowed; }
+  .eq-secondaire { background: transparent; color: var(--color-encre); border: 1px solid var(--color-border); }
+  .eq-lien { display: inline-block; margin-top: 14px; color: var(--color-accent); font-weight: 600; background: none; border: 0; font: inherit; cursor: pointer; padding: 8px 0; min-height: 44px; }
+  .eq-retour { border-top: 1px solid var(--color-trait); padding: 10px 0; font-size: 14px; line-height: 1.5; }
+  .eq-retour em { font-style: normal; color: var(--color-bon-texte); font-weight: 600; }
+  .eq-erreur { color: var(--color-critique-texte); font-size: 14px; }
+  .eq-pied { text-align: center; font-size: 12px; color: var(--color-text-2); padding: 20px 16px 32px; }
+  button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .eq-prog i { transition: none; } }
+</style>
+
+<script>
+  type Question = { cle: string; theme: string; texte: string };
+  const racine = document.querySelector<HTMLElement>('.eq');
+  const ecran = document.getElementById('eq-ecran');
+  const brut = document.getElementById('eq-donnees')?.textContent || '{}';
+  let D: any = {};
+  try { D = JSON.parse(brut); } catch { D = {}; }
+
+  if (racine && ecran && D.questions_communes) {
+    const API = racine.dataset.apiUrl || '';
+    const CODE = racine.dataset.code || '';
+    const maintenant = new Date();
+    const CLE_MOIS = `ikan-equipe-${CODE}-${maintenant.getFullYear()}-${maintenant.getMonth() + 1}`;
+    const COULEURS = ['#8C3A1B', '#C9652F', '#B88A12', '#6E9A36', '#3C7830'];
+    const BOUCHES = ['M9 21q7-6 14 0', 'M9 20q7-3 14 0', 'M9 19h14', 'M9 18q7 4 14 0', 'M9 17q7 7 14 0'];
+
+    const e = (t: string) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const visage = (k: number) => `<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="${COULEURS[k]}"/><circle cx="11" cy="12" r="2" fill="#fff"/><circle cx="21" cy="12" r="2" fill="#fff"/><path d="${BOUCHES[k]}" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
+    const dejaRepondu = () => { try { return localStorage.getItem(CLE_MOIS) === '1'; } catch { return false; } };
+    const marquer = () => { try { localStorage.setItem(CLE_MOIS, '1'); } catch { /* navigation privée : sans effet */ } };
+
+    const etat: { etape: number; metier: string | null; notes: Record<string, number>; texte: string; enps: number | null; envoi: boolean; erreur: string; idee: string; theme: string } =
+      { etape: 0, metier: D.metier_suggere || null, notes: {}, texte: '', enps: null, envoi: false, erreur: '', idee: '', theme: '' };
+    const questions = (): Question[] => [...D.questions_communes, ...(D.questions_metier[etat.metier || 'premiere_ligne'] || [])];
+    const TOTAL = 10; // promesse, métier, 6 questions, question libre, eNPS
+
+    const barre = () => `<div class="eq-compteur">Étape ${etat.etape} sur ${TOTAL - 1}</div><div class="eq-prog"><i style="width:${Math.round((etat.etape / (TOTAL - 1)) * 100)}%"></i></div>`;
+    const retours = () => (D.retours || []).length
+      ? `<h2>Vous avez dit, nous faisons</h2>${D.retours.map((r: any) => `<div class="eq-retour"><b>Vous avez dit :</b> ${e(r.vous_avez_dit)}<br><b>Nous faisons :</b> ${e(r.nous_faisons)}<br><em>${e(r.etat)}</em></div>`).join('')}`
+      : '';
+
+    function afficher() {
+      let h = '';
+      if (etat.etape === -1) {
+        h = `<section class="eq-etape"><h2>Déposer une idée</h2><p>Une idée, une préoccupation ? Elle arrive sans votre nom. Les noms et numéros sont masqués automatiquement.</p>
+          <label for="eq-theme" class="eq-compteur">Thème</label>
+          <select id="eq-theme">${(D.themes_idees || []).map((t: string) => `<option ${etat.theme === t ? 'selected' : ''}>${e(t)}</option>`).join('')}</select>
+          <label for="eq-idee" class="eq-compteur" style="display:block;margin-top:12px">Votre idée</label>
+          <textarea id="eq-idee" maxlength="1000">${e(etat.idee)}</textarea>
+          ${etat.erreur ? `<p class="eq-erreur">${e(etat.erreur)}</p>` : ''}
+          <div class="eq-actions"><button class="eq-secondaire" data-aller="0">Retour</button><button class="eq-principal" id="eq-envoyer-idee" ${etat.envoi ? 'disabled' : ''}>Envoyer l'idée</button></div></section>`;
+      } else if (etat.etape === -2) {
+        h = `<section class="eq-etape"><h2>Merci, votre idée est envoyée.</h2><p>Elle sera lue par la direction, sans votre nom.</p><button class="eq-lien" data-aller="0">Revenir au début</button></section>`;
+      } else if (etat.etape === 0) {
+        h = `<section class="eq-etape"><h2>Baromètre du mois</h2><div class="eq-promesse">${e(D.promesse)}</div>
+          ${dejaRepondu() ? '<p><b>Vous avez déjà répondu ce mois-ci depuis ce téléphone.</b> Merci ! Vous pouvez encore déposer une idée.</p>'
+                          : '<p>8 questions, environ 2 minutes.</p><div class="eq-actions"><button class="eq-principal" data-aller="1">Commencer</button></div>'}
+          <button class="eq-lien" data-aller="-1">Déposer une idée</button></section>
+          ${retours() ? `<section class="eq-etape" style="margin-top:16px">${retours()}</section>` : ''}`;
+      } else if (etat.etape === 1) {
+        h = `<section class="eq-etape">${barre()}<h2>Votre métier</h2><p>Pour vous poser les bonnes questions.</p><div class="eq-choix">
+          ${(D.metiers || []).map((m: any) => `<button data-metier="${e(m.cle)}" aria-pressed="${etat.metier === m.cle}">${e(m.libelle)}</button>`).join('')}</div>
+          <div class="eq-actions"><button class="eq-secondaire" data-aller="0">Retour</button><button class="eq-principal" data-aller="2" ${etat.metier ? '' : 'disabled'}>Suivant</button></div></section>`;
+      } else if (etat.etape >= 2 && etat.etape <= 7) {
+        const q = questions()[etat.etape - 2];
+        h = `<section class="eq-etape">${barre()}<h2>${e(q.texte)}</h2><div class="eq-visages" role="group" aria-label="Votre réponse">
+          ${(D.echelle || []).map((l: string, k: number) => `<button data-note="${k + 1}" aria-pressed="${etat.notes[q.cle] === k + 1}" aria-label="${e(l)}">${visage(k)}${e(l)}</button>`).join('')}</div>
+          <div class="eq-actions"><button class="eq-secondaire" data-aller="${etat.etape - 1}">Retour</button><button class="eq-principal" data-aller="${etat.etape + 1}" ${etat.notes[q.cle] ? '' : 'disabled'}>Suivant</button></div></section>`;
+      } else if (etat.etape === 8) {
+        h = `<section class="eq-etape">${barre()}<div class="eq-compteur">Facultatif</div><h2>${e(D.question_libre[etat.metier || 'premiere_ligne'])}</h2>
+          <label for="eq-texte" class="eq-compteur">Écrivez librement. Les noms et numéros seront masqués.</label>
+          <textarea id="eq-texte" maxlength="1000">${e(etat.texte)}</textarea><div class="eq-apercu" id="eq-apercu"></div>
+          <div class="eq-actions"><button class="eq-secondaire" data-aller="7">Retour</button><button class="eq-principal" data-aller="9">Suivant</button></div></section>`;
+      } else if (etat.etape === 9) {
+        h = `<section class="eq-etape">${barre()}<div class="eq-compteur">Facultatif</div><h2>${e(D.question_enps)}</h2><div class="eq-enps" role="group" aria-label="De 0 à 10">
+          ${Array.from({ length: 11 }, (_, k) => `<button data-enps="${k}" aria-pressed="${etat.enps === k}">${k}</button>`).join('')}</div>
+          <div class="eq-bornes"><span>0 : pas du tout</span><span>10 : tout à fait</span></div>
+          ${etat.erreur ? `<p class="eq-erreur">${e(etat.erreur)}</p>` : ''}
+          <div class="eq-actions"><button class="eq-secondaire" data-aller="8">Retour</button><button class="eq-principal" id="eq-envoyer" ${etat.envoi ? 'disabled' : ''}>Envoyer</button></div></section>`;
+      } else {
+        h = `<section class="eq-etape"><h2>Merci, c'est envoyé.</h2><p>Votre réponse rejoint celles de votre équipe, sans votre nom ni votre numéro, et à la semaine près.</p>
+          <button class="eq-lien" data-aller="-1">Déposer aussi une idée</button></section>
+          ${retours() ? `<section class="eq-etape" style="margin-top:16px">${retours()}</section>` : ''}`;
+      }
+      ecran!.innerHTML = h;
+      const zone = document.getElementById('eq-texte') as HTMLTextAreaElement | null;
+      if (zone) {
+        const apercu = () => {
+          etat.texte = zone.value;
+          const masque = e(zone.value)
+            .replace(/(?:(?:\+|00)\s?226[\s.-]?)?(?:\d[\s.-]?){7,}\d/g, '<span class="eq-masque">[numéro masqué]</span>')
+            .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<span class="eq-masque">[e-mail masqué]</span>')
+            .replace(/\b(M\.|Mme|Mlle|Monsieur|Madame)\s+[A-ZÀ-Ý][\wÀ-ÿ'-]+/g, '<span class="eq-masque">[nom masqué]</span>');
+          document.getElementById('eq-apercu')!.innerHTML = zone.value.trim() ? `Ce que verra la direction : ${masque}` : '';
+        };
+        zone.addEventListener('input', apercu);
+        apercu();
+      }
+      const premier = ecran!.querySelector<HTMLElement>('h2');
+      premier?.setAttribute('tabindex', '-1');
+    }
+
+    async function envoyer(url: string, corps: unknown): Promise<string> {
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+        if (r.ok) return '';
+        if (r.status === 429) return 'Trop d’envois en peu de temps. Patientez une minute puis réessayez.';
+        if (r.status === 404) return 'Ce lien n’est plus valide. Scannez à nouveau l’affiche de votre équipe.';
+        return 'L’envoi n’a pas abouti. Réessayez.';
+      } catch {
+        return 'Pas de connexion. Vos réponses sont gardées sur cet écran : réessayez quand le réseau revient.';
+      }
+    }
+
+    ecran.addEventListener('click', async (ev) => {
+      const b = (ev.target as HTMLElement).closest('button');
+      if (!b || b.hasAttribute('disabled')) return;
+      etat.erreur = '';
+      if (b.dataset.aller != null) {
+        etat.etape = Number(b.dataset.aller);
+      } else if (b.dataset.metier) {
+        etat.metier = b.dataset.metier;
+      } else if (b.dataset.note) {
+        etat.notes[questions()[etat.etape - 2].cle] = Number(b.dataset.note);
+      } else if (b.dataset.enps != null) {
+        etat.enps = etat.enps === Number(b.dataset.enps) ? null : Number(b.dataset.enps);
+      } else if (b.id === 'eq-envoyer') {
+        etat.envoi = true; afficher();
+        const n = etat.notes;
+        etat.erreur = await envoyer(`${API}/equipe/public/${encodeURIComponent(CODE)}/reponses`, {
+          metier: etat.metier, q1: n.q1, q2: n.q2, q3: n.q3, q4: n.q4, q5: n.q5, q6: n.q6, enps: etat.enps, commentaire: etat.texte.trim() || null,
+        });
+        etat.envoi = false;
+        if (!etat.erreur) { marquer(); etat.etape = 10; }
+      } else if (b.id === 'eq-envoyer-idee') {
+        etat.idee = (document.getElementById('eq-idee') as HTMLTextAreaElement).value;
+        etat.theme = (document.getElementById('eq-theme') as HTMLSelectElement).value;
+        const texte = etat.idee.trim(), theme = etat.theme;
+        if (texte.length < 3) { etat.erreur = 'Écrivez votre idée avant de l’envoyer.'; afficher(); return; }
+        etat.envoi = true; afficher();
+        etat.erreur = await envoyer(`${API}/equipe/public/${encodeURIComponent(CODE)}/idees`, { theme, texte });
+        etat.envoi = false;
+        if (!etat.erreur) { etat.etape = -2; etat.idee = ''; }
+      }
+      afficher();
+      ecran.querySelector<HTMLElement>('h2')?.focus();
+    });
+    afficher();
+  }
+</script>

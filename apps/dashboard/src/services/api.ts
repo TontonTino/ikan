@@ -245,6 +245,24 @@ export const veilleApi = {
     api.get<import('../types').VeilleSyntheseResponse>('/veille/synthese', { params }),
 };
 
+// ── Mode Équipe (écoute anonyme des employés) ─────────
+// Tous les résultats arrivent DÉJÀ agrégés et masqués sous le seuil d'anonymat par l'API : le dashboard ne calcule rien
+// à partir de réponses individuelles (il n'en reçoit jamais).
+export const equipeApi = {
+  vueEnsemble: () => api.get<import('../pages/equipe/types').EquipeVueEnsemble>('/equipe/vue-ensemble'),
+  croisement: () => api.get<import('../pages/equipe/types').EquipeCroisement>('/equipe/croisement'),
+  unites: () => api.get<import('../pages/equipe/types').EquipeUniteLien[]>('/equipe/unites'),
+  idees: () => api.get<import('../pages/equipe/types').EquipeThemeIdees[]>('/equipe/idees'),
+  actions: () => api.get<import('../pages/equipe/types').EquipeAction[]>('/equipe/actions'),
+  ajouterAction: (data: { titre: string; origine: string; responsable: string; echeance?: string | null }) =>
+    api.post<import('../pages/equipe/types').EquipeAction>('/equipe/actions', data),
+  modifierAction: (id: string, data: { statut?: import('../pages/equipe/types').EquipeStatutAction }) =>
+    api.patch<import('../pages/equipe/types').EquipeAction>(`/equipe/actions/${id}`, data),
+  retours: () => api.get<import('../pages/equipe/types').EquipeRetour[]>('/equipe/retours'),
+  publierRetour: (data: { vous_avez_dit: string; nous_faisons: string; etat?: string }) =>
+    api.post<import('../pages/equipe/types').EquipeRetour>('/equipe/retours', data),
+};
+
 // ── Issues ────────────────────────────────────────────
 export const issuesApi = {
   list: (params?: { statut?: string; severite?: string; agence_id?: string; categorie_id?: string; en_retard?: boolean; date_debut?: string; date_fin?: string; tri?: string; limit?: number; offset?: number }) =>

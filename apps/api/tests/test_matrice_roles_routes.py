@@ -36,6 +36,7 @@ from app.models.agence import Agence
 from app.models.analyse_ia import AnalyseIA
 from app.models.categorie import Categorie
 from app.models.demande_contact import DemandeContact
+from app.models.equipe import EquipeAction, EquipeUnite
 from app.models.enums import CriticiteType, PriorityLevel, SentimentType, UserRole
 from app.models.feedback import Feedback
 from app.models.issue import Issue
@@ -136,6 +137,13 @@ MATRICE: dict[tuple[str, str], object] = {
     ("POST", f"{V1}/issues/{{issue_id}}/verifier"): CX_,                                                                              # PR 3 : seul le CX Manager confirme la résolution
     # --- KPI, secteurs ---
     ("GET", f"{V1}/kpis/"): CA, ("GET", f"{V1}/kpis/{{code}}"): CA, ("GET", f"{V1}/secteurs/"): TOUS,
+    # --- Mode Équipe : formulaire employé public (anonyme, sans compte), résultats réservés à la direction (CX Manager du siège) ---
+    ("GET", f"{V1}/equipe/public/{{code_unite}}"): P, ("POST", f"{V1}/equipe/public/{{code_unite}}/reponses"): P,
+    ("POST", f"{V1}/equipe/public/{{code_unite}}/idees"): P,
+    ("GET", f"{V1}/equipe/vue-ensemble"): CX_, ("GET", f"{V1}/equipe/croisement"): CX_, ("GET", f"{V1}/equipe/unites"): CX_,
+    ("GET", f"{V1}/equipe/idees"): CX_, ("GET", f"{V1}/equipe/actions"): CX_, ("POST", f"{V1}/equipe/actions"): CX_,
+    ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): CX_,
+    ("GET", f"{V1}/equipe/retours"): CX_, ("POST", f"{V1}/equipe/retours"): CX_,
 }
 
 # Routes dont le contrôle de rôle est fait DANS la fonction (après la validation du corps par FastAPI) : un corps VALIDE est envoyé
@@ -169,6 +177,9 @@ BODIES_VALIDES = {
     ("PATCH", f"{V1}/agences/{{agence_id}}/categories/{{categorie_id}}"): {"nom": "Renommee"},
     ("POST", f"{V1}/veille/facebook/scrape"): {},
     ("POST", f"{V1}/veille/ingest"): {"items": []},
+    ("POST", f"{V1}/equipe/actions"): {"titre": "Action test", "origine": "Moral en baisse", "responsable": "Direction"},
+    ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): {"statut": "en_cours"},
+    ("POST", f"{V1}/equipe/retours"): {"vous_avez_dit": "Un retour", "nous_faisons": "Une action"},
 }
 # Corps propre à un rôle (l'administrateur ne crée que des CX Manager).
 BODIES_PAR_ROLE = {
@@ -192,7 +203,7 @@ HACHAGE = get_password_hash("Motdepasse-123")
 
 
 IDS = {n: uid(n) for n in (
-    "orgA", "orgB", "orgP", "A1", "A2", "B1", "qrA1", "qrA2", "qrB1", "catA1", "fbA1", "dcA1", "sugA1", "issA1", "actA1", "recA1", "epA1",
+    "orgA", "orgB", "orgP", "A1", "A2", "B1", "qrA1", "qrA2", "qrB1", "catA1", "fbA1", "dcA1", "sugA1", "issA1", "actA1", "recA1", "epA1", "equA1", "eqActA1",
     "admin", "cxA", "amA1", "amA2", "cxB", "cible")}
 EMAILS = {n: f"{n}@secret-matrice.io" for n in ("admin", "cxA", "amA1", "amA2", "cxB", "cible")}
 MARQUEURS_SENSIBLES = (
@@ -205,7 +216,7 @@ JETONS = {
 PARAMETRES = {  # nom de paramètre de chemin -> objet réel de l'organisation A
     "agence_id": "A1", "categorie_id": "catA1", "user_id": "cible", "org_id": "orgA", "organisation_id": "orgA", "qr_id": "qrA1",
     "feedback_id": "fbA1", "contact_id": "dcA1", "suggestion_id": "sugA1", "recommandation_id": "recA1", "issue_id": "issA1",
-    "action_id": "actA1", "episode_id": "epA1",
+    "action_id": "actA1", "episode_id": "epA1", "equipe_action_id": "eqActA1", "code_unite": "equA1",
 }
 
 
@@ -257,6 +268,10 @@ def construire_contexte(monkeypatch=None):
     db.add(Issue(id=IDS["issA1"], organisation_id=IDS["orgA"], agence_id=IDS["A1"], titre="Issue A1"))
     db.flush()
     db.add(ActionCorrective(id=IDS["actA1"], issue_id=IDS["issA1"], titre="Action A1", responsable_id=IDS["amA1"]))      # PR 6b : terminer = responsable ou CX Manager
+    # Mode Équipe : une unité de l'organisation A (son code public = son identifiant, pour instancier {code_unite}) et une action.
+    db.add(EquipeUnite(id=IDS["equA1"], organisation_id=IDS["orgA"], nom="Unite A1", groupe="Boutiques", metier="premiere_ligne",
+                       effectif=10, code=str(IDS["equA1"])))
+    db.add(EquipeAction(id=IDS["eqActA1"], organisation_id=IDS["orgA"], titre="Action equipe A", origine="Moral", responsable="RH"))
     db.commit()
     db.close()
 
