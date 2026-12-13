@@ -8,6 +8,7 @@ Deux familles de routes :
  - DIRECTION (CX Manager du siège, en attendant les rôles Responsable RH et Manager d'unité) : résultats agrégés à seuil,
    croisement employés × clients, idées, plan d'action, retours aux employés. Aucune route ne renvoie une réponse seule.
 """
+import secrets
 from datetime import date
 from typing import Literal, Optional
 from uuid import UUID
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import RequireRole, get_db
 from app.core.config import settings
 from app.core.rate_limit import _refuser, adresse_ip_client, limiteur
+from app.models.agence import Agence
 from app.models.enums import UserRole
 from app.models.equipe import EquipeAction, EquipeIdee, EquipeReponse, EquipeRetour, EquipeUnite
 from app.models.utilisateur import Utilisateur
@@ -125,15 +127,106 @@ def lire_croisement(user: Utilisateur = Depends(direction), db: Session = Depend
     return croisement(db, user.organisation_id)
 
 
+def _nouveau_code() -> str:
+    """Code d'affiche non devinable (48 bits aléatoires). Il désigne une équipe, jamais une personne."""
+    return f"EQ-{secrets.token_hex(6).upper()}"
+
+
+def _unite(u: EquipeUnite, base: str) -> dict:
+    return {"id": str(u.id), "nom": u.nom, "groupe": u.groupe, "metier": u.metier, "effectif": u.effectif,
+            "parent_id": str(u.parent_id) if u.parent_id else None, "code": u.code, "lien": f"{base}/equipe/{u.code}",
+            "agences": [{"id": str(a.id), "nom": a.nom} for a in u.agences]}
+
+
+def _base_publique() -> str:
+    return settings.PUBLIC_CLIENT_URL.rstrip("/")
+
+
+def _unite_de(db: Session, unite_id: UUID, organisation_id) -> EquipeUnite:
+    unite = db.get(EquipeUnite, unite_id)
+    if unite is None or unite.organisation_id != organisation_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Équipe introuvable")
+    return unite
+
+
+def _agences_de(db: Session, ids: list[UUID], organisation_id) -> list[Agence]:
+    """Agences rattachées (croisement avec les avis clients) : uniquement celles de l'organisation."""
+    if not ids:
+        return []
+    agences = db.query(Agence).filter(Agence.id.in_(ids), Agence.organisation_id == organisation_id).all()
+    if len(agences) != len(set(ids)):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Agence inconnue")
+    return agences
+
+
 @router.get("/unites")
 def lister_unites(user: Utilisateur = Depends(direction), db: Session = Depends(get_db)):
     """Unités et lien public de leur affiche QR. Aucun nombre de réponses ici (voir /vue-ensemble, à seuil)."""
     unites = (db.query(EquipeUnite).filter(EquipeUnite.organisation_id == user.organisation_id)
               .order_by(EquipeUnite.ordre, EquipeUnite.nom).all())
-    base = settings.PUBLIC_CLIENT_URL.rstrip("/")
-    return [{"id": str(u.id), "nom": u.nom, "groupe": u.groupe, "metier": u.metier, "effectif": u.effectif,
-             "parent_id": str(u.parent_id) if u.parent_id else None, "code": u.code, "lien": f"{base}/equipe/{u.code}"}
-            for u in unites]
+    base = _base_publique()
+    return [_unite(u, base) for u in unites]
+
+
+class UniteEntrante(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    nom: str = Field(..., min_length=2, max_length=150)
+    groupe: str = Field(..., min_length=2, max_length=60)
+    metier: Literal["premiere_ligne", "siege", "technique"]
+    effectif: int = Field(..., ge=0, le=100_000)
+    parent_id: Optional[UUID] = None
+    agence_ids: list[UUID] = Field(default_factory=list, max_length=200)
+
+
+class UniteModification(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    nom: Optional[str] = Field(None, min_length=2, max_length=150)
+    groupe: Optional[str] = Field(None, min_length=2, max_length=60)
+    metier: Optional[Literal["premiere_ligne", "siege", "technique"]] = None
+    effectif: Optional[int] = Field(None, ge=0, le=100_000)
+    agence_ids: Optional[list[UUID]] = Field(None, max_length=200)
+
+
+@router.post("/unites", status_code=status.HTTP_201_CREATED)
+def creer_unite(corps: UniteEntrante, user: Utilisateur = Depends(direction), db: Session = Depends(get_db)):
+    if corps.parent_id is not None:
+        parent = _unite_de(db, corps.parent_id, user.organisation_id)
+        if parent.parent_id is not None:  # un seul niveau : la règle anti-soustraction raisonne parent → sous-unités
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail="Une sous-équipe ne peut pas avoir elle-même de sous-équipe")
+    rang = db.query(EquipeUnite).filter(EquipeUnite.organisation_id == user.organisation_id).count()
+    unite = EquipeUnite(organisation_id=user.organisation_id, parent_id=corps.parent_id, nom=corps.nom.strip(),
+                        groupe=corps.groupe.strip(), metier=corps.metier, effectif=corps.effectif, ordre=rang,
+                        code=_nouveau_code())
+    unite.agences = _agences_de(db, corps.agence_ids, user.organisation_id)
+    db.add(unite)
+    db.commit()
+    return _unite(unite, _base_publique())
+
+
+@router.patch("/unites/{equipe_unite_id}")
+def modifier_unite(corps: UniteModification, equipe_unite_id: UUID, user: Utilisateur = Depends(direction),
+                   db: Session = Depends(get_db)):
+    unite = _unite_de(db, equipe_unite_id, user.organisation_id)
+    for champ, valeur in corps.model_dump(exclude_unset=True, exclude={"agence_ids"}).items():
+        if valeur is not None:
+            setattr(unite, champ, valeur.strip() if isinstance(valeur, str) else valeur)
+    if corps.agence_ids is not None:
+        unite.agences = _agences_de(db, corps.agence_ids, user.organisation_id)
+    db.commit()
+    return _unite(unite, _base_publique())
+
+
+@router.post("/unites/{equipe_unite_id}/nouveau-code")
+def renouveler_code(equipe_unite_id: UUID, user: Utilisateur = Depends(direction), db: Session = Depends(get_db)):
+    """Nouveau lien pour l'équipe (affiche diffusée hors de l'entreprise) : l'ancien cesse aussitôt de fonctionner.
+    Les réponses déjà reçues restent comptées."""
+    unite = _unite_de(db, equipe_unite_id, user.organisation_id)
+    unite.code = _nouveau_code()
+    db.commit()
+    return _unite(unite, _base_publique())
 
 
 @router.get("/idees")

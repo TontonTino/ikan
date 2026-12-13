@@ -68,6 +68,7 @@ export const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/equipe': ['cx_manager'],
   '/equipe/croisement': ['cx_manager'],
   '/equipe/ecoute': ['cx_manager'],
+  '/equipe/equipes': ['cx_manager'],
   '/admin/dashboard': ['admin'],
   '/admin/statistiques': ['admin'],
   '/admin/organisations': ['admin'],
@@ -137,6 +138,7 @@ export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
         { path: '/equipe', label: 'Écoute des équipes', icon: <UsersIcon size={18} /> },
         { path: '/equipe/croisement', label: 'Équipes et clients', icon: <TrendingUpIcon size={18} /> },
         { path: '/equipe/ecoute', label: 'Idées et actions', icon: <LightbulbIcon size={18} /> },
+        { path: '/equipe/equipes', label: 'Équipes et affiches', icon: <LayoutGridIcon size={18} /> },
       ],
     },
     {

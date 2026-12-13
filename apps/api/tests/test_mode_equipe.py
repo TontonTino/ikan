@@ -135,7 +135,7 @@ def ctx():
     zone.agences.append(agence)
     db.commit()
     c = SimpleNamespace(Session=Session, client=TestClient(app), org_a=org_a.id, org_b=org_b.id, ids=ids, qr=qr.id,
-                        zone=zone.code, boutique=boutique.code, siege=siege.code, petite=petite.code)
+                        agence=agence.id, zone_id=zone.id, boutique_id=boutique.id, zone=zone.code, boutique=boutique.code, siege=siege.code, petite=petite.code)
     db.close()
     return c
 
@@ -239,3 +239,41 @@ def test_les_envois_publics_sont_limites_par_adresse(ctx):
     corps = {"metier": "siege", "q1": 3, "q2": 3, "q3": 3, "q4": 3, "q5": 3, "q6": 3}
     statuts = [ctx.client.post(f"/equipe/public/{ctx.siege}/reponses", json=corps).status_code for _ in range(12)]
     assert statuts.count(201) == 10 and statuts[-1] == 429
+
+
+def test_la_direction_cree_ses_equipes_et_leurs_affiches(ctx):
+    c = ctx.client
+    r = c.post("/equipe/unites", headers=H(ctx.ids.cx_a), json={
+        "nom": "  Boutique Kwamé N'Krumah ", "groupe": "Boutiques", "metier": "premiere_ligne", "effectif": 9,
+        "parent_id": str(ctx.zone_id), "agence_ids": [str(ctx.agence)]})
+    assert r.status_code == 201, r.text
+    u = r.json()
+    assert u["nom"] == "Boutique Kwamé N'Krumah" and u["agences"][0]["nom"] == "Agence Sud"
+    assert u["code"].startswith("EQ-") and len(u["code"]) == 15 and u["lien"].endswith(f"/equipe/{u['code']}")
+    # Le formulaire public de la nouvelle équipe fonctionne aussitôt.
+    assert c.get(f"/equipe/public/{u['code']}").json()["unite"] == "Boutique Kwamé N'Krumah"
+
+    # Modification, puis nouveau code : l'ancien lien cesse de fonctionner.
+    r = c.patch(f"/equipe/unites/{u['id']}", headers=H(ctx.ids.cx_a), json={"effectif": 11, "agence_ids": []})
+    assert r.json()["effectif"] == 11 and r.json()["agences"] == []
+    nouveau = c.post(f"/equipe/unites/{u['id']}/nouveau-code", headers=H(ctx.ids.cx_a)).json()["code"]
+    assert nouveau != u["code"]
+    assert c.get(f"/equipe/public/{u['code']}").status_code == 404
+    assert c.get(f"/equipe/public/{nouveau}").status_code == 200
+
+
+def test_creation_d_equipe_controlee(ctx):
+    c = ctx.client
+    base = {"nom": "Equipe", "groupe": "Siège", "metier": "siege", "effectif": 5}
+    # Un seul niveau de sous-équipe (la règle anti-soustraction raisonne parent → sous-unités).
+    r = c.post("/equipe/unites", headers=H(ctx.ids.cx_a), json={**base, "parent_id": str(ctx.boutique_id)})
+    assert r.status_code == 422
+    # Pas d'agence ni d'équipe d'une autre organisation.
+    assert c.post("/equipe/unites", headers=H(ctx.ids.cx_b), json={**base, "agence_ids": [str(ctx.agence)]}).status_code == 422
+    assert c.post("/equipe/unites", headers=H(ctx.ids.cx_b), json={**base, "parent_id": str(ctx.zone_id)}).status_code == 404
+    assert c.patch(f"/equipe/unites/{ctx.zone_id}", headers=H(ctx.ids.cx_b), json={"effectif": 1}).status_code == 404
+    assert c.post(f"/equipe/unites/{ctx.zone_id}/nouveau-code", headers=H(ctx.ids.cx_b)).status_code == 404
+    # Ni un manager d'agence, ni des champs inattendus.
+    assert c.post("/equipe/unites", headers=H(ctx.ids.am_a), json=base).status_code == 403
+    assert c.post("/equipe/unites", headers=H(ctx.ids.cx_a), json={**base, "code": "EQ-CHOISI"}).status_code == 422
+    assert c.post("/equipe/unites", headers=H(ctx.ids.cx_a), json={**base, "effectif": -1}).status_code == 422
