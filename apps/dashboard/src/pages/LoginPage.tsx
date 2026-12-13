@@ -89,9 +89,10 @@ export default function LoginPage() {
         <div className="login__logo"><IkanLogo variant="light" size={32} /></div>
         <div className="login__recit">
           <LoginBrandAnimation />
+          <span className="login__trait" aria-hidden="true" />
           <p className="login__devise">Collecter. Analyser. Agir.</p>
+          <p className="login__promesse">La voix de vos clients, transformée en décisions.</p>
         </div>
-        <p className="login__distinction">3<sup>e</sup> place · Orange Summer Challenge 2026</p>
       </aside>
 
       <main className="login__panneau">

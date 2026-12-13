@@ -18,9 +18,21 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-6) 56px;
-  background: var(--color-encre);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 44%, rgba(188, 207, 0, 0.10) 0%, rgba(188, 207, 0, 0) 70%),
+    linear-gradient(160deg, #033A36 0%, var(--color-encre) 55%, #01221F 100%);
   color: var(--color-text-inverse);
   overflow: hidden;
+}
+/* Filet clair le long de la coupure : la jonction des deux moitiés reste nette sans ombre. */
+.login__marque::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.10) 50%, rgba(255, 255, 255, 0) 100%);
 }
 
 .login__logo { position: absolute; top: 40px; left: 48px; }
@@ -33,25 +45,33 @@
   max-width: 620px;
 }
 
+.login__trait {
+  display: block;
+  width: 40px;
+  height: 3px;
+  margin-top: 36px;
+  border-radius: 2px;
+  background: var(--color-citron);
+}
+
 .login__devise {
-  margin: 28px 0 0;
-  font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+  margin: 20px 0 0;
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
   font-weight: var(--weight-semibold);
   line-height: 1.15;
   letter-spacing: -0.02em;
   text-align: center;
 }
 
-.login__distinction {
-  position: absolute;
-  left: 48px;
-  bottom: 36px;
-  margin: 0;
-  font-size: var(--text-sm);
+.login__promesse {
+  margin: 12px 0 0;
+  max-width: 44ch;
+  text-wrap: balance;
+  font-size: var(--text-base);
+  line-height: 1.55;
+  text-align: center;
   color: rgba(255, 255, 255, 0.72);
-  letter-spacing: 0.01em;
 }
-.login__distinction sup { font-size: 0.7em; }
 
 /* ── Formulaire (droite) ── */
 .login__panneau {
@@ -62,18 +82,20 @@
   padding: 56px 48px 32px;
 }
 
-.login__zone { width: 100%; max-width: 380px; margin: auto 0; }
+.login__zone { width: 100%; max-width: 380px; margin: auto 0; animation: login-entree 0.6s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes login-entree { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .login__titre {
   margin: 0 0 var(--space-2);
-  font-size: var(--text-2xl);
+  font-size: 2rem;
   font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   color: var(--color-encre);
 }
 
 .login__soustitre {
-  margin: 0 0 var(--space-6);
+  margin: 0 0 40px;
   font-size: var(--text-base);
   color: var(--color-text-2);
 }
@@ -103,10 +125,10 @@
 
 .login__saisie input {
   width: 100%;
-  height: 48px;
+  height: 50px;
   box-sizing: border-box;
   padding: 0 44px;
-  background: var(--color-surface);
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   font: inherit;
@@ -116,14 +138,15 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .login__saisie input::placeholder { color: var(--color-text-2); opacity: 0.8; }
-.login__saisie input:focus { border-color: var(--color-encre); box-shadow: var(--focus-ring); }
+.login__saisie input:hover { border-color: var(--color-text-2); }
+.login__saisie input:focus { background: var(--color-surface); border-color: var(--color-encre); box-shadow: var(--focus-ring); }
 
 .login__oeil {
   position: absolute;
   top: 0;
   right: 0;
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -156,8 +179,8 @@
 
 .login__bouton {
   width: 100%;
-  height: 48px;
-  margin-top: var(--space-1);
+  height: 52px;
+  margin-top: var(--space-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -170,9 +193,11 @@
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  box-shadow: 0 1px 2px rgba(2, 48, 45, 0.10), 0 6px 16px -6px rgba(197, 72, 37, 0.55);
+  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
-.login__bouton:hover:not(:disabled) { background: var(--color-accent-hover); }
+.login__bouton:hover:not(:disabled) { background: var(--color-accent-hover); transform: translateY(-1px); box-shadow: 0 1px 2px rgba(2, 48, 45, 0.10), 0 10px 22px -8px rgba(197, 72, 37, 0.6); }
+.login__bouton:active:not(:disabled) { transform: none; }
 .login__bouton:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .login__bouton:disabled { background: var(--color-accent-hover); cursor: not-allowed; }
 
@@ -202,14 +227,19 @@
 /* ── Tablette et téléphone : la marque devient une fine bande, le formulaire vient tout de suite. ── */
 @media (max-width: 900px) {
   .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .login__marque { flex-direction: row; justify-content: flex-start; padding: 18px 24px; }
+  .login__marque { flex-direction: row; justify-content: flex-start; padding: 18px 24px; background: var(--color-encre); }
   .login__logo { position: static; }
-  .login__recit, .login__distinction { display: none; }
+  .login__marque::after { display: none; }
+  .login__recit { display: none; }
   .login__panneau { padding: 40px 24px 24px; justify-content: flex-start; }
   .login__zone { margin: 0; }
+  .login__confiance { text-align: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .login__roue { animation-duration: 2.4s; }
+  .login__zone { animation: none; }
+  .login__bouton { transition: none; }
+  .login__bouton:hover:not(:disabled) { transform: none; }
   .login__saisie input { transition: none; }
 }
