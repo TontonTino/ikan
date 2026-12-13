@@ -17,8 +17,8 @@ describe('logos : uniquement les variantes officielles', () => {
     expect(sourceLogo('dark', false)).toBe('/ikanai-mark.png');
   });
 
-  it('la connexion affiche le logo horizontal officiel', () => {
-    expect(sourceConnexion).toContain('src="/ikanai-logo-horizontal.png"');
+  it('la connexion affiche le logo horizontal officiel, en blanc sur le panneau de marque foncé', () => {
+    expect(sourceConnexion).toContain('<IkanLogo variant="light" size={32} />');
   });
 
   it('plus aucune variante à texte vert ou citron, nulle part dans le dashboard', () => {

@@ -1,9 +1,9 @@
 .login-brand-scene {
-  width: min(560px, calc(100vw - 48px));
+  width: min(600px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 0 auto 12px;
+  margin: 0 auto;
   perspective: 900px;
 }
 
@@ -16,13 +16,13 @@
 }
 
 .login-brand-signature {
-  animation: login-brand-signature-settle 8s ease-in-out infinite;
+  animation: login-brand-signature-settle 10s ease-in-out infinite;
 }
 
 .login-brand-module {
   transform-box: fill-box;
   transform-origin: center;
-  animation: login-brand-assemble 8s cubic-bezier(.42, 0, .22, 1) infinite;
+  animation: login-brand-assemble 10s cubic-bezier(.42, 0, .22, 1) infinite;
 }
 
 .login-brand-module--lime { transform-origin: 70% 47%; }
@@ -75,13 +75,6 @@
 .login-brand-qr-scan { fill: #e7f4bd; opacity: 0; }
 .login-brand-data-packet { fill: #e0f2a8; opacity: 0; }
 
-.login-brand-caption {
-  margin: 2px 0 0;
-  color: rgba(229, 246, 233, .62);
-  font-size: .65rem;
-  font-weight: 700;
-  letter-spacing: .24em;
-}
 
 @keyframes login-brand-assemble {
   0%, 10%, 87%, 100% { transform: translate3d(0, 0, 0) rotateY(0); }
@@ -118,10 +111,8 @@
 
 @media (max-width: 960px) {
   .login-brand-scene { width: min(100%, 340px); margin-bottom: 8px; }
-  .login-brand-caption { font-size: .56rem; }
 }
 
 @media (max-width: 350px) {
   .login-brand-scene { width: min(100%, 280px); }
-  .login-brand-caption { font-size: .52rem; }
 }
