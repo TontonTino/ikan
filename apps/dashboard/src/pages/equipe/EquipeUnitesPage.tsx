@@ -1,0 +1,200 @@
+import React, { useMemo, useState } from 'react';
+import { agencesApi, equipeApi } from '../../services/api';
+import PageTitle from '../../components/ui/PageTitle';
+import Card from '../../components/ui/Card';
+import Alert from '../../components/ui/Alert';
+import Button from '../../components/ui/Button';
+import EmptyState from '../../components/ui/EmptyState';
+import Skeleton from '../../components/ui/Skeleton';
+import QrCodeSvg from '../../components/qr/QrCodeSvg';
+import { useToast } from '../../components/ui/Toast';
+import { userFacingError } from '../../utils/userFacingError';
+import { LIBELLE_METIER, MentionAnonymat, useChargement } from './equipeUi';
+import type { EquipeMetier, EquipeUniteLien } from './types';
+import './equipe.css';
+
+/*
+ * Équipes et affiches : la première étape d'un lancement réel.
+ * Le CX Manager crée ses équipes d'écoute (direction, zone de boutiques, plateau, région), indique leur effectif (pour le taux
+ * de participation), les rattache aux agences qu'elles servent (pour le croisement avec les avis clients), puis imprime l'affiche
+ * QR ou copie le lien pour le groupe WhatsApp.
+ */
+
+const METIERS: EquipeMetier[] = ['premiere_ligne', 'siege', 'technique'];
+const VIDE = { nom: '', groupe: '', metier: 'premiere_ligne' as EquipeMetier, effectif: '', parent_id: '', agence_ids: [] as string[] };
+type Formulaire = typeof VIDE;
+
+function versFormulaire(u: EquipeUniteLien): Formulaire {
+  return { nom: u.nom, groupe: u.groupe, metier: u.metier as EquipeMetier, effectif: String(u.effectif), parent_id: u.parent_id ?? '',
+           agence_ids: u.agences.map((a) => a.id) };
+}
+
+function FormulaireEquipe({ initial, parents, agences, enModification, onValider, onAnnuler }: {
+  initial: Formulaire;
+  parents: EquipeUniteLien[];
+  agences: { id: string; nom: string; ville: string | null }[];
+  enModification: boolean;
+  onValider: (f: Formulaire) => Promise<void>;
+  onAnnuler?: () => void;
+}) {
+  const [f, setF] = useState<Formulaire>(initial);
+  const [envoi, setEnvoi] = useState(false);
+  const basculerAgence = (id: string) =>
+    setF({ ...f, agence_ids: f.agence_ids.includes(id) ? f.agence_ids.filter((a) => a !== id) : [...f.agence_ids, id] });
+  const valider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEnvoi(true);
+    try { await onValider(f); } finally { setEnvoi(false); }
+  };
+  return (
+    <form className="eq-formulaire" onSubmit={valider}>
+      <label className="eq-champ">Nom de l'équipe
+        <input required minLength={2} maxLength={150} placeholder="Ex. Boutiques Ouaga Sud" value={f.nom}
+               onChange={(e) => setF({ ...f, nom: e.target.value })} />
+      </label>
+      <label className="eq-champ">Groupe
+        <input required minLength={2} maxLength={60} placeholder="Ex. Boutiques, Siège, Technique" value={f.groupe}
+               onChange={(e) => setF({ ...f, groupe: e.target.value })} list="eq-groupes" />
+      </label>
+      <label className="eq-champ">Métier (questions posées)
+        <select value={f.metier} onChange={(e) => setF({ ...f, metier: e.target.value as EquipeMetier })}>
+          {METIERS.map((m) => <option key={m} value={m}>{LIBELLE_METIER[m]}</option>)}
+        </select>
+      </label>
+      <label className="eq-champ">Effectif (personnes dans l'équipe)
+        <input required type="number" min={0} max={100000} inputMode="numeric" value={f.effectif}
+               onChange={(e) => setF({ ...f, effectif: e.target.value })} />
+      </label>
+      {!enModification && (
+        <label className="eq-champ eq-champ--large">Fait partie de (facultatif)
+          <select value={f.parent_id} onChange={(e) => setF({ ...f, parent_id: e.target.value })}>
+            <option value="">Aucune : équipe principale</option>
+            {parents.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+          </select>
+          <span className="eq-aide">Une sous-équipe (une boutique dans sa zone) compte toujours dans son équipe principale. Elle n'apparaît seule qu'à partir de 5 réponses.</span>
+        </label>
+      )}
+      {agences.length > 0 && (
+        <fieldset className="eq-champ eq-champ--large eq-agences">
+          <legend>Agences servies par cette équipe (pour le croisement avec les avis clients)</legend>
+          <div>
+            {agences.map((a) => (
+              <label key={a.id} className="eq-case">
+                <input type="checkbox" checked={f.agence_ids.includes(a.id)} onChange={() => basculerAgence(a.id)} />
+                {a.nom}{a.ville ? ` · ${a.ville}` : ''}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div className="eq-formulaire__actions">
+        {onAnnuler && <Button type="button" variant="secondary" onClick={onAnnuler}>Annuler</Button>}
+        <Button type="submit" disabled={envoi}>{enModification ? 'Enregistrer' : 'Créer l’équipe'}</Button>
+      </div>
+    </form>
+  );
+}
+
+export default function EquipeUnitesPage() {
+  const toast = useToast();
+  const { donnees, erreur, recharger } = useChargement(() => equipeApi.unites());
+  const agences = useChargement(() => agencesApi.listContext());
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const [cle, setCle] = useState(0); // remet le formulaire de création à zéro après un succès
+
+  const parents = useMemo(() => (donnees ?? []).filter((u) => !u.parent_id), [donnees]);
+  const groupes = useMemo(() => Array.from(new Set((donnees ?? []).map((u) => u.groupe))), [donnees]);
+  const nomDe = (id: string | null) => (donnees ?? []).find((u) => u.id === id)?.nom;
+
+  const versApi = (f: Formulaire) => ({
+    nom: f.nom, groupe: f.groupe, metier: f.metier, effectif: Number(f.effectif), agence_ids: f.agence_ids,
+  });
+  const creer = async (f: Formulaire) => {
+    try {
+      await equipeApi.creerUnite({ ...versApi(f), parent_id: f.parent_id || null });
+      toast.success('Équipe créée. Son affiche QR est prête.');
+      setCle((k) => k + 1);
+      recharger();
+    } catch (e) {
+      toast.error(userFacingError(e, 'L’équipe n’a pas pu être créée.'));
+    }
+  };
+  const modifier = async (id: string, f: Formulaire) => {
+    try {
+      await equipeApi.modifierUnite(id, versApi(f));
+      toast.success('Équipe mise à jour.');
+      setEnCours(null);
+      recharger();
+    } catch (e) {
+      toast.error(userFacingError(e, 'L’équipe n’a pas pu être modifiée.'));
+    }
+  };
+  const renouveler = async (u: EquipeUniteLien) => {
+    if (!window.confirm(`Créer un nouveau lien pour « ${u.nom} » ? L'ancienne affiche et l'ancien lien cesseront aussitôt de fonctionner. Les réponses déjà reçues restent comptées.`)) return;
+    try {
+      await equipeApi.nouveauCode(u.id);
+      toast.success('Nouveau lien créé. Remplacez l’affiche et le lien WhatsApp.');
+      recharger();
+    } catch (e) {
+      toast.error(userFacingError(e, 'Le lien n’a pas pu être renouvelé.'));
+    }
+  };
+  const copier = async (lien: string) => {
+    try {
+      await navigator.clipboard.writeText(lien);
+      toast.success('Lien copié : collez-le dans le groupe WhatsApp de l’équipe.');
+    } catch {
+      toast.error('Copie impossible : sélectionnez le lien à la main.');
+    }
+  };
+
+  if (erreur) return <Alert tone="critical" title="Les équipes n'ont pas pu être chargées." action={<Button variant="secondary" onClick={recharger}>Réessayer</Button>} />;
+  if (!donnees) return <Skeleton variant="rect" width="100%" height={480} />;
+  const listeAgences = agences.donnees ?? [];
+
+  return (
+    <div className="eq-page">
+      <PageTitle title="Équipes et affiches"
+                 description="Créez vos équipes d'écoute, puis affichez leur QR dans l'espace du personnel ou postez leur lien dans le groupe WhatsApp de l'équipe." />
+      <datalist id="eq-groupes">{groupes.map((g) => <option key={g} value={g} />)}</datalist>
+
+      <Card title="Nouvelle équipe" subtitle="Une équipe = un QR. Gardez des équipes d'au moins 5 personnes : en dessous, leurs résultats ne s'affichent jamais seuls.">
+        <FormulaireEquipe key={cle} initial={VIDE} parents={parents} agences={listeAgences} enModification={false} onValider={creer} />
+      </Card>
+
+      <Card title={`Vos équipes (${donnees.length})`} subtitle="Imprimez l'affiche ou copiez le lien. Un lien diffusé hors de l'entreprise se remplace en un clic.">
+        {donnees.length === 0 ? (
+          <EmptyState compact title="Aucune équipe pour l'instant" message="Créez votre première équipe ci-dessus : son affiche QR apparaîtra ici." />
+        ) : (
+          <div className="eq-affiches">
+            {donnees.map((u) => (
+              <div key={u.id} className={`eq-affiche${enCours === u.id ? ' eq-affiche--edition' : ''}`}>
+                {enCours === u.id ? (
+                  <FormulaireEquipe initial={versFormulaire(u)} parents={parents} agences={listeAgences} enModification
+                                    onValider={(f) => modifier(u.id, f)} onAnnuler={() => setEnCours(null)} />
+                ) : (
+                  <>
+                    <QrCodeSvg url={u.lien} taille={132} titre={`QR code du baromètre de ${u.nom}`} />
+                    <b>{u.nom}</b>
+                    <span className="eq-aide">
+                      {u.groupe} · {LIBELLE_METIER[u.metier as EquipeMetier] ?? u.metier} · {u.effectif} pers.
+                      {u.parent_id && <><br />Dans : {nomDe(u.parent_id)}</>}
+                      {u.agences.length > 0 && <><br />{u.agences.length} agence{u.agences.length > 1 ? 's' : ''} rattachée{u.agences.length > 1 ? 's' : ''}</>}
+                    </span>
+                    <a className="eq-affiche__lien" href={u.lien} target="_blank" rel="noreferrer" title={u.lien}>{u.lien.replace(/^https?:\/\//, '')}</a>
+                    <div className="eq-affiche__actions">
+                      <Button size="sm" variant="secondary" block onClick={() => copier(u.lien)}>Copier le lien</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setEnCours(u.id)}>Modifier</Button>
+                      <Button size="sm" variant="ghost" onClick={() => renouveler(u)}>Nouveau lien</Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <MentionAnonymat seuil={5} />
+      </Card>
+    </div>
+  );
+}

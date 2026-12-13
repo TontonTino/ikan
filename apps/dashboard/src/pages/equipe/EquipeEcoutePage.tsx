@@ -6,10 +6,9 @@ import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
-import QrCodeSvg from '../../components/qr/QrCodeSvg';
 import { useToast } from '../../components/ui/Toast';
 import { userFacingError } from '../../utils/userFacingError';
-import { MentionAnonymat, useChargement } from './equipeUi';
+import { useChargement } from './equipeUi';
 import type { EquipeAction, EquipeRetour, EquipeStatutAction } from './types';
 import './equipe.css';
 
@@ -161,23 +160,6 @@ function Retours() {
   );
 }
 
-function Affiches() {
-  const { donnees, erreur } = useChargement(() => equipeApi.unites());
-  if (erreur) return <Alert tone="critical" title="Les affiches n'ont pas pu être chargées." />;
-  if (!donnees) return <Skeleton variant="rect" width="100%" height={200} />;
-  return (
-    <div className="eq-affiches">
-      {donnees.map((u) => (
-        <div key={u.id} className="eq-affiche">
-          <QrCodeSvg url={u.lien} taille={132} titre={`QR code du baromètre de ${u.nom}`} />
-          <b>{u.nom}</b>
-          <a href={u.lien} target="_blank" rel="noreferrer">{u.lien}</a>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export default function EquipeEcoutePage() {
   return (
     <div className="eq-page">
@@ -193,10 +175,6 @@ export default function EquipeEcoutePage() {
       </div>
       <Card title="Retour aux employés" subtitle="« Vous avez dit, nous faisons » : affiché sur le lien du questionnaire de chaque équipe.">
         <Retours />
-      </Card>
-      <Card title="Affiches QR des équipes" subtitle="Une affiche par équipe, dans l'espace du personnel. Le lien peut aussi être posté dans le groupe WhatsApp de l'équipe.">
-        <Affiches />
-        <MentionAnonymat seuil={5} />
       </Card>
     </div>
   );

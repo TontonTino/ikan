@@ -18,6 +18,7 @@ const VeillePage = lazy(() => import('./pages/cx/VeillePage'));
 const EquipeVueEnsemblePage = lazy(() => import('./pages/equipe/EquipeVueEnsemblePage'));
 const EquipeCroisementPage = lazy(() => import('./pages/equipe/EquipeCroisementPage'));
 const EquipeEcoutePage = lazy(() => import('./pages/equipe/EquipeEcoutePage'));
+const EquipeUnitesPage = lazy(() => import('./pages/equipe/EquipeUnitesPage'));
 const AdminOrgsPage = lazy(() => import('./pages/admin/AdminOrgsPage'));
 const GestionAgencesPage = lazy(() => import('./pages/admin/GestionAgencesPage'));
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
@@ -135,6 +136,7 @@ export default function App() {
         <Route path="equipe" element={<RoleRoute pattern="/equipe"><EquipeVueEnsemblePage /></RoleRoute>} />
         <Route path="equipe/croisement" element={<RoleRoute pattern="/equipe/croisement"><EquipeCroisementPage /></RoleRoute>} />
         <Route path="equipe/ecoute" element={<RoleRoute pattern="/equipe/ecoute"><EquipeEcoutePage /></RoleRoute>} />
+        <Route path="equipe/equipes" element={<RoleRoute pattern="/equipe/equipes"><EquipeUnitesPage /></RoleRoute>} />
 
         {/* Admin */}
         <Route path="admin/dashboard" element={<RoleRoute pattern="/admin/dashboard"><AdminDashboardPage /></RoleRoute>} />

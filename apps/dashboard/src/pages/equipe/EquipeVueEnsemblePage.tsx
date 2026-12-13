@@ -98,7 +98,9 @@ export default function EquipeVueEnsemblePage() {
     return (
       <div className="eq-page">
         <PageTitle title="Écoute des équipes" description="Le baromètre anonyme de vos employés, mois par mois." />
-        <EmptyState title="Aucune unité d'écoute n'est encore créée" message="Les unités (directions, zones de boutiques, plateaux, régions) se créent avec votre équipe IKAN AI." />
+        <EmptyState title="Aucune équipe d'écoute pour l'instant"
+                    message="Créez vos équipes (directions, zones de boutiques, plateaux, régions), puis affichez leur QR ou postez leur lien dans leur groupe WhatsApp. Les résultats apparaissent dès 5 réponses."
+                    action={{ label: 'Créer mes équipes', onClick: () => navigate('/equipe/equipes') }} />
       </div>
     );
   }
