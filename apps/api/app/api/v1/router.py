@@ -22,6 +22,7 @@ from app.api.v1.endpoints import (
     issues,
     kpis,
     secteurs,
+    equipe,
 )
 
 api_router = APIRouter()
@@ -44,3 +45,4 @@ api_router.include_router(veille.router, prefix="/veille", tags=["Veille & Rése
 api_router.include_router(issues.router, prefix="/issues", tags=["Issues"])
 api_router.include_router(kpis.router, prefix="/kpis", tags=["KPI"])
 api_router.include_router(secteurs.router, prefix="/secteurs", tags=["Secteurs"])
+api_router.include_router(equipe.router, prefix="/equipe", tags=["Mode Équipe"])

@@ -30,6 +30,10 @@ ROUTES_PUBLIQUES = {
     ("GET", "/api/v1/qr-codes/{code}/validate"),
     ("GET", "/api/v1/qr-codes/{code}/categories"),
     ("POST", "/api/v1/qr-codes/{code}/suggestions"),
+    # Baromètre anonyme des employés (mode Équipe) : le code d'unité suffit, aucune identité n'est demandée.
+    ("GET", "/api/v1/equipe/public/{code_unite}"),
+    ("POST", "/api/v1/equipe/public/{code_unite}/reponses"),
+    ("POST", "/api/v1/equipe/public/{code_unite}/idees"),
 }
 
 METHODES = ("get", "post", "put", "patch", "delete")

@@ -1,0 +1,105 @@
+// Types du mode Équipe : ce que renvoie l'API (apps/api/app/services/equipe_resultats.py, endpoints/equipe.py).
+// Une valeur `null` signifie « masquée sous le seuil d'anonymat », jamais « zéro ».
+
+export interface EquipeMois {
+  cle: string;
+  libelle: string;
+}
+
+export interface EquipeSousUnite {
+  id: string;
+  nom: string;
+  visible: boolean;
+  reponses: number | null;
+  moral: number | null;
+  motif_masquage: string | null;
+}
+
+export interface EquipeUniteResultat {
+  id: string;
+  nom: string;
+  groupe: string;
+  metier: 'premiere_ligne' | 'siege' | 'technique';
+  effectif: number;
+  visible: boolean;
+  reponses: number | null;
+  moral: number | null;
+  serie: (number | null)[];
+  sous_unites: EquipeSousUnite[];
+}
+
+export interface EquipeThemeScore {
+  theme: string;
+  score: number;
+}
+
+export interface EquipeVueEnsemble {
+  seuil: number;
+  mois: EquipeMois[];
+  mois_courant: string;
+  mois_precedent: string;
+  effectif_total: number;
+  reponses: number | null;
+  participation: number | null;
+  moral: number | null;
+  moral_mois_precedent: number | null;
+  serie: (number | null)[];
+  enps: number | null;
+  unites: EquipeUniteResultat[];
+  themes: { metier: string; reponses: number; scores: EquipeThemeScore[] }[];
+  alertes: { type: 'baisse' | 'bas'; unite_id: string; unite: string; valeurs: number[] }[];
+}
+
+export interface EquipeCroisementUnite {
+  id: string;
+  nom: string;
+  groupe: string;
+  visible: boolean;
+  agences: string[];
+  moral: (number | null)[];
+  satisfaction: (number | null)[];
+  quadrant: 'a_valoriser' | 'outils_ou_offre' | 'a_surveiller' | 'priorite' | null;
+  employes: { theme: string; mentions: number; reponses: number } | null;
+  clients: { theme: string; mentions: number; avis: number } | null;
+}
+
+export interface EquipeCroisement {
+  seuil: number;
+  mois: EquipeMois[];
+  unites: EquipeCroisementUnite[];
+}
+
+export interface EquipeUniteLien {
+  id: string;
+  nom: string;
+  groupe: string;
+  metier: string;
+  effectif: number;
+  parent_id: string | null;
+  code: string;
+  lien: string;
+}
+
+export interface EquipeThemeIdees {
+  theme: string;
+  nombre: number;
+  idees: { texte: string; semaine: string; unite: string }[];
+}
+
+export type EquipeStatutAction = 'a_faire' | 'en_cours' | 'fait';
+
+export interface EquipeAction {
+  id: string;
+  titre: string;
+  origine: string;
+  responsable: string;
+  echeance: string | null;
+  statut: EquipeStatutAction;
+}
+
+export interface EquipeRetour {
+  id: string;
+  vous_avez_dit: string;
+  nous_faisons: string;
+  etat: string;
+}
