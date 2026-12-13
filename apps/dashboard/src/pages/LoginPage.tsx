@@ -5,6 +5,7 @@ import { AlertTriangleIcon } from '../components/common/Icons';
 import { userFacingError } from '../utils/userFacingError';
 import MotDePasseOublie from './MotDePasseOublie';
 import EntreeDemo from './EntreeDemo';
+import LoginBrandAnimation from '../components/LoginBrandAnimation';
 import { useRolesDemo, type RoleDemo } from '../services/demo';
 
 export default function LoginPage() {
@@ -95,8 +96,13 @@ export default function LoginPage() {
             border-radius: 24px !important;
             min-height: auto !important;
           }
+          .login-container { width: 100% !important; }
           .login-left-pane {
             width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            flex: 0 0 auto !important;
+            box-sizing: border-box !important;
             min-height: auto !important;
             padding: 48px 24px !important;
             clip-path: none !important;
@@ -105,8 +111,18 @@ export default function LoginPage() {
           }
           .login-right-pane {
             width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            flex: 0 0 auto !important;
+            box-sizing: border-box !important;
             padding: 48px 24px !important;
           }
+        }
+        @media (max-width: 600px) {
+          .login-page-wrapper { padding: 0 !important; align-items: stretch !important; }
+          .login-container { border-radius: 0 !important; min-height: 100vh !important; }
+          .login-left-pane { padding: 20px 20px 22px !important; }
+          .login-right-pane { padding: 32px 24px !important; }
         }
       `}</style>
 
@@ -131,6 +147,11 @@ export default function LoginPage() {
           style={{
             width: '58%',
             backgroundColor: 'var(--color-encre)',
+            backgroundImage: `
+              radial-gradient(circle at center, rgba(34, 197, 94, 0.08) 0%, rgba(2, 45, 42, 0) 60%),
+              radial-gradient(rgba(255, 255, 255, 0.06) 1.2px, transparent 1.2px)
+            `,
+            backgroundSize: '100% 100%, 28px 28px',
             position: 'relative',
             display: 'flex',
             flexDirection: 'column',
@@ -156,34 +177,12 @@ export default function LoginPage() {
               alignItems: 'center',
             }}
           >
-            {/* Illustration QR Code & Personnages (scan2.png avec fond transparent) */}
-            <div
-              style={{
-                marginBottom: '28px',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                width: '100%',
-              }}
-            >
-              <img
-                src="/scan2.png"
-                alt="Scanner le QR code pour donner son avis"
-                style={{
-                  maxHeight: '340px',
-                  maxWidth: '100%',
-                  width: 'auto',
-                  height: 'auto',
-                  display: 'block',
-                  objectFit: 'contain',
-                }}
-              />
-            </div>
+            <LoginBrandAnimation />
 
             {/* Titre Principal */}
             <h1
               style={{
-                fontSize: 'clamp(0.85rem, 2.4vw, 1.6rem)',
+                fontSize: 'clamp(1rem, 2.4vw, 1.6rem)',
                 fontWeight: 'var(--weight-semibold)',
                 color: 'var(--color-text-inverse)',
                 lineHeight: 1.2,
@@ -193,8 +192,8 @@ export default function LoginPage() {
                 width: '100%',
               }}
             >
-              <span style={{ display: 'block', whiteSpace: 'nowrap' }}>Transformez l'expérience client</span>
-              <span style={{ display: 'block', whiteSpace: 'nowrap' }}>en avantage compétitif</span>
+              <span style={{ display: 'block' }}>Transformez l'expérience client</span>
+              <span style={{ display: 'block' }}>en avantage compétitif</span>
             </h1>
 
             {/* Signature produit */}
@@ -243,8 +242,10 @@ export default function LoginPage() {
               src="/ikanai-logo-horizontal.png"
               alt="IKAN AI"
               style={{
-                height: '90px',
-                width: 'auto',
+                width: '100%',
+                maxWidth: '300px',
+                height: 'auto',
+                maxHeight: '90px',
                 display: 'block',
                 objectFit: 'contain',
               }}
