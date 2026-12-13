@@ -144,6 +144,8 @@ MATRICE: dict[tuple[str, str], object] = {
     ("GET", f"{V1}/equipe/idees"): CX_, ("GET", f"{V1}/equipe/actions"): CX_, ("POST", f"{V1}/equipe/actions"): CX_,
     ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): CX_,
     ("GET", f"{V1}/equipe/retours"): CX_, ("POST", f"{V1}/equipe/retours"): CX_,
+    ("POST", f"{V1}/equipe/unites"): CX_, ("PATCH", f"{V1}/equipe/unites/{{equipe_unite_id}}"): CX_,
+    ("POST", f"{V1}/equipe/unites/{{equipe_unite_id}}/nouveau-code"): CX_,
 }
 
 # Routes dont le contrôle de rôle est fait DANS la fonction (après la validation du corps par FastAPI) : un corps VALIDE est envoyé
@@ -180,6 +182,8 @@ BODIES_VALIDES = {
     ("POST", f"{V1}/equipe/actions"): {"titre": "Action test", "origine": "Moral en baisse", "responsable": "Direction"},
     ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): {"statut": "en_cours"},
     ("POST", f"{V1}/equipe/retours"): {"vous_avez_dit": "Un retour", "nous_faisons": "Une action"},
+    ("POST", f"{V1}/equipe/unites"): {"nom": "Equipe test", "groupe": "Boutiques", "metier": "premiere_ligne", "effectif": 8},
+    ("PATCH", f"{V1}/equipe/unites/{{equipe_unite_id}}"): {"effectif": 12},
 }
 # Corps propre à un rôle (l'administrateur ne crée que des CX Manager).
 BODIES_PAR_ROLE = {
@@ -217,6 +221,7 @@ PARAMETRES = {  # nom de paramètre de chemin -> objet réel de l'organisation A
     "agence_id": "A1", "categorie_id": "catA1", "user_id": "cible", "org_id": "orgA", "organisation_id": "orgA", "qr_id": "qrA1",
     "feedback_id": "fbA1", "contact_id": "dcA1", "suggestion_id": "sugA1", "recommandation_id": "recA1", "issue_id": "issA1",
     "action_id": "actA1", "episode_id": "epA1", "equipe_action_id": "eqActA1", "code_unite": "equA1",
+    "equipe_unite_id": "equA1",
 }
 
 

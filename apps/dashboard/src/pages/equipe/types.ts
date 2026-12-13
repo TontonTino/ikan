@@ -69,6 +69,8 @@ export interface EquipeCroisement {
   unites: EquipeCroisementUnite[];
 }
 
+export type EquipeMetier = 'premiere_ligne' | 'siege' | 'technique';
+
 export interface EquipeUniteLien {
   id: string;
   nom: string;
@@ -78,6 +80,7 @@ export interface EquipeUniteLien {
   parent_id: string | null;
   code: string;
   lien: string;
+  agences: { id: string; nom: string }[];
 }
 
 export interface EquipeThemeIdees {
