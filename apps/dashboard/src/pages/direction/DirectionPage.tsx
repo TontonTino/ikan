@@ -36,7 +36,8 @@ const AIDE_QUADRANT: Record<Quadrant, string> = {
 const TON_QUADRANT: Record<Quadrant, 'critical' | 'warning' | 'info' | 'success'> = {
   priorite: 'critical', a_surveiller: 'warning', outils_ou_offre: 'info', a_valoriser: 'success',
 };
-const ORDRE_QUADRANTS: Quadrant[] = ['priorite', 'a_surveiller', 'outils_ou_offre', 'a_valoriser'];
+// Même disposition que la carte « Clients et équipes » : moral en hauteur, satisfaction en largeur.
+const ORDRE_QUADRANTS: Quadrant[] = ['outils_ou_offre', 'a_valoriser', 'priorite', 'a_surveiller'];
 
 function tendance(v: number | null, avant: number | null) {
   if (v == null || avant == null) return undefined;
@@ -99,7 +100,7 @@ export default function DirectionPage() {
         <div className="dir-sante">
           <KpiCard icon={<MessageSquareIcon />} label="Satisfaction des clients" value={clients.note == null ? '—' : `${note(clients.note)} / 5`}
                    subtitle={`${clients.avis_mois} avis ce mois`} trend={tendance(clients.note, clients.note_precedente)} />
-          <KpiCard icon={<SmileIcon />} label="Moral des équipes" value={equipes.moral == null ? '—' : `${note(equipes.moral)} / 5`} highlight
+          <KpiCard icon={<SmileIcon />} label="Moral des équipes" value={equipes.moral == null ? '—' : `${note(equipes.moral)} / 5`}
                    subtitle={equipes.enps == null ? 'eNPS : pas encore assez de réponses' : `eNPS du trimestre : ${equipes.enps > 0 ? '+' : ''}${equipes.enps}`}
                    trend={tendance(equipes.moral, equipes.moral_precedent)} />
         </div>
@@ -114,16 +115,20 @@ export default function DirectionPage() {
           {t.zones.length === 0 ? (
             <EmptyState compact title="Aucune zone à croiser" message="Les équipes rattachées à des agences apparaîtront ici." />
           ) : (
-            <div className="dir-quadrants">
-              {parQuadrant.map(({ q, zones }) => (
-                <div key={q} className={`dir-quadrant dir-quadrant--${q}`}>
-                  <h3>{LIBELLE_QUADRANT[q]}</h3>
-                  <p className="dir-quadrant__aide">{AIDE_QUADRANT[q]}</p>
-                  {zones.length ? (
-                    <ul>{zones.map((z) => <li key={z.id}>{z.nom}</li>)}</ul>
-                  ) : <p className="dir-quadrant__vide">Aucune zone</p>}
-                </div>
-              ))}
+            <div className="dir-matrice">
+              <span className="dir-matrice__axe dir-matrice__axe--y" aria-hidden="true">Moral des équipes →</span>
+              <div className="dir-quadrants">
+                {parQuadrant.map(({ q, zones }) => (
+                  <div key={q} className={`dir-quadrant dir-quadrant--${q}`}>
+                    <h3>{LIBELLE_QUADRANT[q]}</h3>
+                    <p className="dir-quadrant__aide">{AIDE_QUADRANT[q]}</p>
+                    {zones.length ? (
+                      <ul>{zones.map((z) => <li key={z.id}>{z.nom}</li>)}</ul>
+                    ) : <p className="dir-quadrant__vide">—</p>}
+                  </div>
+                ))}
+              </div>
+              <span className="dir-matrice__axe dir-matrice__axe--x" aria-hidden="true">Satisfaction des clients →</span>
             </div>
           )}
         </Card>
@@ -132,10 +137,10 @@ export default function DirectionPage() {
         <Card title="3 · Pourquoi ?" subtitle="Pour les zones à regarder d'abord, la cause principale vue des deux côtés.">
           {t.priorites.length === 0 ? (
             <EmptyState compact title="Aucune zone en alerte" message="Aucune zone ne demande d'attention particulière ce mois-ci." />
-          ) : t.priorites.map((p) => (
+          ) : t.priorites.map((p, i) => (
             <article key={p.id} className="dir-priorite">
               <header>
-                <h3>{p.nom}</h3>
+                <h3><span className="dir-priorite__rang">{i + 1}</span>{p.nom}</h3>
                 {p.quadrant
                   ? <Badge label={LIBELLE_QUADRANT[p.quadrant]} variant={TON_QUADRANT[p.quadrant]} size="sm" />
                   : <Badge label={p.alerte_moral === 'baisse' ? 'Moral en baisse' : 'Moral bas'} variant="warning" size="sm" />}

@@ -288,7 +288,9 @@ export default function DashboardLayout() {
     location.pathname.includes('/apercu') ||
     location.pathname.includes('/admin/gestion-agences') ||
     (location.pathname.includes('/statistiques') && user?.role === 'cx_manager') ||
-    user?.role === 'agency_manager';
+    user?.role === 'agency_manager' ||
+    // RH, chef d'unité, direction : le menu situe déjà la page ; le titre de la page suffit (un seul repère).
+    user?.role === 'rh' || user?.role === 'chef_unite' || user?.role === 'direction';
 
 
   return (

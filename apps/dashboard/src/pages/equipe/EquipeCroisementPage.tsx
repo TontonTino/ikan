@@ -25,8 +25,43 @@ const px = (v: number) => G + ((v - X0) / (X1 - X0)) * (W - G - D);
 const py = (v: number) => HAUT + ((Y1 - v) / (Y1 - Y0)) * (H - HAUT - BAS);
 const court = (nom: string) => nom.replace(/^Boutiques\s+/, '').replace(/^Service client,\s*/, '');
 
+type Boite = { x0: number; y0: number; x1: number; y1: number };
+const chevauche = (a: Boite, b: Boite) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * Place l'étiquette de chaque zone là où elle ne touche ni une autre étiquette, ni un autre point, ni le bord :
+ * à droite d'abord, puis à gauche, dessous, dessus (deux zones voisines ne se superposent plus).
+ */
+function placerEtiquettes(points: { id: string; x: number; y: number; texte: string }[]) {
+  const largeur = (t: string) => t.length * 7.1 + 4;
+  const pastilles: Boite[] = points.map((p) => ({ x0: p.x - 10, y0: p.y - 10, x1: p.x + 10, y1: p.y + 10 }));
+  const posees: Boite[] = [];
+  const resultat: Record<string, { x: number; y: number; ancre: 'start' | 'end' | 'middle' }> = {};
+  for (const p of [...points].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const l = largeur(p.texte);
+    const candidats: { x: number; y: number; ancre: 'start' | 'end' | 'middle'; boite: Boite }[] = [
+      { x: p.x + 14, y: p.y + 4, ancre: 'start', boite: { x0: p.x + 12, y0: p.y - 9, x1: p.x + 14 + l, y1: p.y + 8 } },
+      { x: p.x - 14, y: p.y + 4, ancre: 'end', boite: { x0: p.x - 14 - l, y0: p.y - 9, x1: p.x - 12, y1: p.y + 8 } },
+      { x: p.x, y: p.y + 26, ancre: 'middle', boite: { x0: p.x - l / 2, y0: p.y + 13, x1: p.x + l / 2, y1: p.y + 30 } },
+      { x: p.x, y: p.y - 16, ancre: 'middle', boite: { x0: p.x - l / 2, y0: p.y - 29, x1: p.x + l / 2, y1: p.y - 12 } },
+    ];
+    const dedans = (b: Boite) => b.x0 >= G && b.x1 <= W - D + 40 && b.y0 >= HAUT - 4 && b.y1 <= H - BAS;
+    const libre = (b: Boite, soi: number) => !posees.some((o) => chevauche(o, b)) && !pastilles.some((o, i) => i !== soi && chevauche(o, b));
+    const i = points.indexOf(p);
+    const choix = candidats.find((c) => dedans(c.boite) && libre(c.boite, i)) ?? candidats.find((c) => dedans(c.boite)) ?? candidats[0];
+    posees.push(choix.boite);
+    resultat[p.id] = { x: choix.x, y: choix.y, ancre: choix.ancre };
+  }
+  return resultat;
+}
+
 function Carte({ unites, choisie, onChoisir }: { unites: EquipeCroisementUnite[]; choisie: string | null; onChoisir: (id: string) => void }) {
   const points = unites.filter((u) => u.moral[u.moral.length - 1] != null && u.satisfaction[u.satisfaction.length - 1] != null);
+  const coord = (u: EquipeCroisementUnite) => ({
+    x: px(Math.min(X1, Math.max(X0, u.satisfaction[u.satisfaction.length - 1] as number))),
+    y: py(Math.min(Y1, Math.max(Y0, u.moral[u.moral.length - 1] as number))),
+  });
+  const etiquettes = placerEtiquettes(points.map((u) => ({ id: u.id, ...coord(u), texte: court(u.nom) })));
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="eq-quadrant" role="group" aria-label="Carte des zones : moral des équipes et satisfaction des clients">
       <rect x={G} y={py(YM)} width={px(XM) - G} height={H - BAS - py(YM)} fill="var(--color-critique-fond)" />
@@ -48,16 +83,16 @@ function Carte({ unites, choisie, onChoisir }: { unites: EquipeCroisementUnite[]
       {points.map((u) => {
         const m = u.moral[u.moral.length - 1] as number;
         const s = u.satisfaction[u.satisfaction.length - 1] as number;
-        const x = px(Math.min(X1, Math.max(X0, s))), y = py(Math.min(Y1, Math.max(Y0, m)));
+        const { x, y } = coord(u);
         const actif = u.id === choisie;
-        const aDroite = x > W - 150;
+        const etiquette = etiquettes[u.id];
         const ton = tonMoral(m);
         return (
           <g key={u.id} className="eq-point" tabIndex={0} role="button" aria-pressed={actif} aria-label={`${u.nom} : moral ${note(m)}, satisfaction ${note(s)}`}
              onClick={() => onChoisir(u.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoisir(u.id); } }}>
             <circle cx={x} cy={y} r={actif ? 11 : 8} stroke="var(--color-surface)" strokeWidth={2}
                     fill={actif ? 'var(--color-accent)' : ton === 'bon' ? 'var(--color-marque)' : ton === 'surveiller' ? 'var(--dataviz-attention)' : 'var(--color-critique-texte)'} />
-            <text x={aDroite ? x : x + 14} y={aDroite ? y + 24 : y + 4} textAnchor={aDroite ? 'middle' : 'start'} fontSize="13"
+            <text x={etiquette.x} y={etiquette.y} textAnchor={etiquette.ancre} fontSize="13"
                   fontWeight={actif ? 700 : 600} fill="var(--color-encre)">{court(u.nom)}</text>
           </g>
         );
@@ -105,7 +140,7 @@ export default function EquipeCroisementPage() {
   if (!c) return <Skeleton variant="rect" width="100%" height={480} />;
   return (
     <div className="eq-page">
-      <PageTitle title="Équipes et clients"
+      <PageTitle title="Clients et équipes"
                  description="Le moral de chaque zone, à côté de la satisfaction des clients de ses agences. Un écart est un signal à vérifier, pas une preuve." />
       {c.unites.length === 0 ? (
         <EmptyState title="Aucune unité n'est rattachée à des agences" message="Rattachez les zones de boutiques à leurs agences pour croiser les deux écoutes." />

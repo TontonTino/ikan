@@ -192,7 +192,7 @@ export default function EquipeEcoutePage() {
   }
   return (
     <div className="eq-page">
-      <PageTitle title="Idées, actions et retours"
+      <PageTitle title="Idées et actions"
                  description="Ce que les équipes proposent, ce que vous en faites, et ce que vous leur répondez. Chaque mois, l'écoute se termine par un retour visible." />
       <div className="eq-grille">
         <Card title="Boîte à idées" subtitle="Toujours ouverte. Noms et numéros masqués automatiquement, semaine seulement.">
