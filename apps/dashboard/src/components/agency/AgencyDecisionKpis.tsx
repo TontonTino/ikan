@@ -65,7 +65,6 @@ export default function AgencyDecisionKpis({ data, jours }: Props) {
           hint="Part des avis notés 4 ou 5 sur 5 sur la période, comparée à la période précédente de même durée (écart en points)."
           value={sansAvis ? 'Aucune donnée' : formaterPourcentage(data.taux_satisfaction)}
           tone={sansAvis ? 'neutral' : 'positive'}
-          highlight={!sansAvis}
           trend={sat.trend && { ...sat.trend, period: avecContexte(sousTitreSat, sat.contexte) }}
           subtitle={avecContexte(sousTitreSat, sansAvis ? '' : sat.contexte)}
         />

@@ -3,6 +3,7 @@ import type { Suggestion, IdeaStatus, HistoriqueSuggestion } from '../../types';
 import TabsNavigation, { TabItem } from '../../components/ui/TabsNavigation';
 import { ClockIcon, LightbulbIcon, CheckCircleIcon } from '../../components/common/Icons';
 import EmptyState from '../../components/ui/EmptyState';
+import Card from '../../components/ui/Card';
 import SkeletonBlock from '../../components/ui/SkeletonBlock';
 import { StatsErrorState } from '../../components/stats/StatsStates';
 import SuggestionCarte from './SuggestionCarte';
@@ -49,17 +50,21 @@ export default function PilotageIdeasTab({ suggestions, suggestionsTotal, sugges
 
               {filteredSuggestions.length === 0 ? (
                 suggestions.length === 0 ? (
-                  <EmptyState
-                    illustration="no-data"
-                    title="Aucune suggestion pour le moment"
-                    message="Les idées déposées par les clients apparaîtront ici."
-                  />
+                  <Card padding="none">
+                    <EmptyState
+                      illustration="no-data"
+                      title="Aucune suggestion pour le moment"
+                      message="Les idées déposées par les clients apparaîtront ici."
+                    />
+                  </Card>
                 ) : (
-                  <EmptyState
-                    illustration="no-data"
-                    title="Aucune suggestion dans cette catégorie."
-                    message="Changez d’onglet pour voir les autres suggestions."
-                  />
+                  <Card padding="none">
+                    <EmptyState
+                      illustration="no-data"
+                      title="Aucune suggestion dans cette catégorie."
+                      message="Changez d’onglet pour voir les autres suggestions."
+                    />
+                  </Card>
                 )
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '16px' }}>

@@ -46,6 +46,8 @@ export default function Sidebar({ user, sections, collapsed, mobileOpen, onClose
       node
     );
 
+  const chemins = sections.flatMap((section) => section.items.map((item) => item.path));
+
   return (
     <aside
       id={SIDEBAR_ID}
@@ -87,6 +89,7 @@ export default function Sidebar({ user, sections, collapsed, mobileOpen, onClose
       {user?.role !== 'admin' && <SidebarWorkspaceCard user={user} collapsed={collapsed} />}
 
       <nav aria-label="Navigation principale" className="dashboard-primary-nav">
+        {/* « /equipe » ne s'allume pas sur « /equipe/ecoute » : une seule entrée active à la fois. */}
         {sections.map((section, idx) => (
           <div key={section.title ?? idx} className="dashboard-nav-section">
             {section.title && <div className="ikan-nav-section-title" id={`nav-section-${idx}`}>{section.title}</div>}
@@ -99,6 +102,7 @@ export default function Sidebar({ user, sections, collapsed, mobileOpen, onClose
                       accessibleName,
                       <NavLink
                         to={item.path}
+                        end={chemins.some((c) => c !== item.path && c.startsWith(`${item.path}/`))}
                         aria-label={collapsed ? accessibleName : undefined}
                         className={({ isActive }) => `ikan-nav-link${isActive ? ' ikan-nav-link--active' : ''}`}
                       >

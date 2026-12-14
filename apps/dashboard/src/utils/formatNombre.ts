@@ -78,3 +78,22 @@ export function libelleSemaine(lundi: Date): string {
   const debut = memeAnnee && lundi.getUTCMonth() === dimanche.getUTCMonth() ? String(lundi.getUTCDate()) : dateCourteUtc(lundi, !memeAnnee);
   return `Semaine du ${debut} au ${dateCourteUtc(dimanche, true)}`;
 }
+
+/**
+ * Évolution brute renvoyée par l'API (« -12.5 pts », « +100.0% », « +0.0 pts ») réécrite au format français du dashboard :
+ * « −12,5 pts », « +100,0 % », « stable ». Une valeur déjà française (virgule, signe « − ») ou libre est rendue telle quelle.
+ */
+export function formaterEvolution(texte: string): string {
+  const lu = /^([+-]?)(\d+)(?:\.(\d+))?\s?(%|pts)$/.exec(texte.trim());
+  if (!lu) return texte;
+  const decimales = lu[3]?.length ?? 0;
+  const valeur = Number(`${lu[2]}.${lu[3] ?? '0'}`);
+  if (valeur === 0) return 'stable';
+  const nombre = valeur.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+  return `${lu[1] === '-' ? '−' : '+'}${nombre}${ESPACE_INSECABLE}${lu[4]}`;
+}
+
+/** Vrai quand une évolution brute de l'API est nulle (« +0.0 pts », « 0% »). */
+export function evolutionNulle(texte: string): boolean {
+  return formaterEvolution(texte) === 'stable';
+}
