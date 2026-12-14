@@ -81,10 +81,13 @@ export function LigneBandeau({ kpis, jours }: { kpis: KPIResult[]; jours: number
     <ul className="kpi-bandeau__liste">
       {choisis.map((k) => {
         const nonRenseigne = etatNonRenseigne(k);
+        const valeur = nonRenseigne ? nonRenseigne.valeur : formatKpiValue(k);
+        // « Aucune donnée » est un état, pas un chiffre : même corps discret qu'un indicateur non renseigné.
+        const sansChiffre = !!nonRenseigne || valeur === 'Aucune donnée';
         return (
-          <li key={k.code} className={`kpi-bandeau__item${nonRenseigne ? ' is-non-renseigne' : ''}`}>
+          <li key={k.code} className={`kpi-bandeau__item${sansChiffre ? ' is-non-renseigne' : ''}`}>
             <span className="kpi-bandeau__label">{kpiLibelle(k)}</span>
-            <strong className="kpi-bandeau__valeur">{nonRenseigne ? nonRenseigne.valeur : formatKpiValue(k)}</strong>
+            <strong className="kpi-bandeau__valeur">{valeur}</strong>
             <span className="kpi-bandeau__precision">{nonRenseigne ? nonRenseigne.sousTitre : formatKpiSubtitle(k, jours)}</span>
           </li>
         );

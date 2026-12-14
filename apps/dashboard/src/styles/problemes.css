@@ -108,3 +108,9 @@
 /* États « En cours / Terminées » : mêmes dimensions que les onglets de page (TabsNavigation). */
 .pb-barre-actions .ui-segmented { align-self: flex-start; max-width: 100%; padding: 4px; gap: 6px; border-radius: 16px; }
 .pb-barre-actions .ui-segmented__item { padding: 0 16px; border-radius: 12px; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+
+/* Mobile : le type sur toute la largeur, les deux filtres côte à côte dessous. */
+@media (max-width: 640px) {
+  .pb-filtres .pb-filtre { flex: 1 1 100%; }
+  .pb-filtres .pb-bascule { flex: 1 1 0; }
+}
