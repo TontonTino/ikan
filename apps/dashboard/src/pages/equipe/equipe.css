@@ -39,12 +39,20 @@
 .eq-legende li { display: flex; align-items: center; gap: var(--space-2); }
 .eq-legende__trait { width: 22px; border-top-width: 3px; }
 
-.eq-onglets { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
-.eq-onglets button {
-  min-height: 36px; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-trait); border-radius: var(--radius-pill);
-  background: var(--color-surface); color: var(--color-encre); font: inherit; font-size: var(--text-sm); cursor: pointer;
+/* Onglets : même dessin que TabsNavigation (un seul style d'onglets dans toute l'application). */
+.eq-onglets {
+  display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  padding: 4px; margin-bottom: var(--space-4); border: 1px solid var(--color-trait); border-radius: 16px; background: var(--color-surface);
 }
-.eq-onglets button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-neutre-fond); font-weight: var(--weight-semibold); }
+.eq-onglets::-webkit-scrollbar { display: none; }
+.eq-onglets button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 16px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--color-text-2); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-semibold);
+  line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease;
+}
+.eq-onglets button:hover { color: var(--color-encre); background: var(--color-bg); }
+.eq-onglets button[aria-pressed='true'] { background: var(--color-encre); color: var(--color-text-inverse); }
+.eq-onglets button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* Croisement */
 .eq-quadrant { width: 100%; height: auto; display: block; }

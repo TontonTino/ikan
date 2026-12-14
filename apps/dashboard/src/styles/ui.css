@@ -223,6 +223,9 @@
 .ui-card__title { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-black); color: var(--color-text-main); line-height: var(--leading-tight); }
 .ui-card__subtitle { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .ui-card__actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; max-width: 100%; }
+/* Le titre prend la place disponible, les actions restent à sa droite tant qu'il y a la place (sinon elles passent dessous, alignées à droite). */
+.ui-card__header > :first-child:not(.ui-card__actions) { flex: 1 1 260px; min-width: 0; }
+.ui-card__header > .ui-card__actions { flex: 0 0 auto; margin-left: auto; }
 
 /* ── KpiCard ─────────────────────────────────────────────────────────── */
 .ui-kpi { gap: var(--space-3); min-height: 168px; justify-content: space-between; }

@@ -1,5 +1,8 @@
 /* Tableau de direction — tokens du système uniquement. */
 
+/* Deux cartes côte à côte ont la même hauteur : les lignes du tableau restent alignées. */
+.dir-page .eq-grille { align-items: stretch; }
+
 .dir-synthese {
   position: relative;
   padding: var(--space-5) var(--space-6);
@@ -18,20 +21,29 @@
 
 .dir-sante { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }
 
-.dir-quadrants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.dir-quadrant { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--color-trait); background: var(--color-surface); }
+.dir-matrice { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-2); }
+.dir-matrice__axe { font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-2); letter-spacing: 0.02em; }
+.dir-matrice__axe--y { grid-row: 1; grid-column: 1; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
+.dir-matrice__axe--x { grid-row: 2; grid-column: 2; text-align: center; }
+.dir-quadrants { grid-row: 1; grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
+  border-radius: var(--radius-md); overflow: hidden; background: var(--color-trait); }
+.dir-quadrant { min-height: 112px; padding: var(--space-3) var(--space-4); background: var(--color-surface); }
 .dir-quadrant h3 { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-encre); }
 .dir-quadrant__aide { margin: 2px 0 var(--space-2); font-size: var(--text-xs); color: var(--color-text-2); }
 .dir-quadrant ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .dir-quadrant__vide { margin: 0; font-size: var(--text-sm); color: var(--color-text-2); }
-.dir-quadrant--priorite { background: var(--color-critique-fond); border-color: transparent; }
+.dir-quadrant--priorite { background: var(--color-critique-fond); }
 .dir-quadrant--priorite h3, .dir-quadrant--priorite ul { color: var(--color-critique-texte); }
-.dir-quadrant--a_valoriser { background: var(--color-bon-fond); border-color: transparent; }
+.dir-quadrant--a_valoriser { background: var(--color-bon-fond); }
 
 .dir-priorite { padding: var(--space-3) 0; border-top: 1px solid var(--color-trait); }
 .dir-priorite:first-child { border-top: 0; padding-top: 0; }
 .dir-priorite header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
-.dir-priorite h3 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.dir-priorite h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.dir-priorite__rang {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  background: var(--color-encre); color: var(--color-text-inverse); font-size: var(--text-xs); font-variant-numeric: tabular-nums;
+}
 .dir-priorite dl { margin: 0; display: grid; gap: var(--space-1); }
 .dir-priorite dl div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-2); font-size: var(--text-sm); }
 .dir-priorite dt { color: var(--color-text-2); }
@@ -52,7 +64,8 @@
 .dir-fiabilite__libelle { font-size: var(--text-sm); color: var(--color-text-2); }
 
 @media (max-width: 900px) {
-  .dir-sante, .dir-quadrants { grid-template-columns: 1fr; }
+  .dir-sante { grid-template-columns: 1fr; }
+  .dir-quadrant { min-height: 0; padding: var(--space-3); }
   .dir-priorite dl div { grid-template-columns: 1fr; gap: 0; }
   .dir-synthese { padding: var(--space-4); }
 }
