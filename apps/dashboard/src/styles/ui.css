@@ -617,3 +617,9 @@
 
 /* Page Statistiques (agence) : même rythme vertical que les autres pages, sans marge propre. */
 .stats-page { display: flex; flex-direction: column; gap: var(--space-5); width: 100%; min-width: 0; }
+
+/* Mobile : les onglets de page tiennent sur la largeur de l'écran (plus d'onglet coupé à droite). */
+@media (max-width: 640px) {
+  .ui-onglets { width: 100% !important; flex-wrap: wrap; overflow-x: visible !important; }
+  .ui-onglets__item { flex: 1 1 auto; justify-content: center; padding: 8px 10px !important; }
+}

@@ -134,7 +134,7 @@ export function AvisCarteMobile({ feedback, afficherAgence, enRetard = false, on
         <span className="feedbacks-mobile-status" style={{ background: statut.bg, color: statut.text }}>{statut.label}</span>
         {feedback.issue_id && <span>Rattaché à un problème</span>}
       </div>
-      <button type="button" className="btn-secondary" onClick={onConsulter}>Consulter</button>
+      <button type="button" className="btn-secondary feedbacks-mobile-consulter" onClick={onConsulter}>Consulter l’avis</button>
     </article>
   );
 }

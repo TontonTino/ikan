@@ -23,6 +23,7 @@ export default function TabsNavigation({
 }: TabsNavigationProps) {
   return (
     <div
+      className="ui-onglets"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -44,6 +45,7 @@ export default function TabsNavigation({
         return (
           <button
             key={tab.id}
+            className="ui-onglets__item"
             type="button"
             aria-pressed={isActive}
             onClick={() => onChange(tab.id)}

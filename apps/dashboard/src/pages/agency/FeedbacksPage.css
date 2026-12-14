@@ -163,3 +163,6 @@
 /* Avis de la file sans prise en charge depuis plus de 48 h : un trait à gauche et la tête de liste, pas de badge (dit aussi aux lecteurs d'écran). */
 .feedbacks-ligne.is-late > td:first-child { box-shadow: inset 3px 0 0 var(--color-accent-vif); }
 .feedbacks-mobile-card.is-late { box-shadow: inset 3px 0 0 var(--color-accent-vif); }
+
+/* Carte d'avis mobile : l'action reste lisible sans écraser le contenu (bouton à droite, pas une barre pleine largeur). */
+.feedbacks-mobile-card > .feedbacks-mobile-consulter { align-self: flex-end; width: auto; padding: 0 var(--space-4); }
