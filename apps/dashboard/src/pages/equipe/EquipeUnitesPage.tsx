@@ -6,6 +6,7 @@ import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
+import Drawer from '../../components/ui/Drawer';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
 import QrCodeSvg from '../../components/qr/QrCodeSvg';
@@ -31,25 +32,24 @@ function versFormulaire(u: EquipeUniteLien): Formulaire {
            agence_ids: u.agences.map((a) => a.id) };
 }
 
-function FormulaireEquipe({ initial, parents, agences, enModification, onValider, onAnnuler }: {
+const ID_FORMULAIRE = 'eq-form-equipe';
+
+function FormulaireEquipe({ initial, parents, agences, enModification, onValider }: {
   initial: Formulaire;
   parents: EquipeUniteLien[];
   agences: { id: string; nom: string; ville: string | null }[];
   enModification: boolean;
   onValider: (f: Formulaire) => Promise<void>;
-  onAnnuler?: () => void;
 }) {
   const [f, setF] = useState<Formulaire>(initial);
-  const [envoi, setEnvoi] = useState(false);
   const basculerAgence = (id: string) =>
     setF({ ...f, agence_ids: f.agence_ids.includes(id) ? f.agence_ids.filter((a) => a !== id) : [...f.agence_ids, id] });
   const valider = async (e: React.FormEvent) => {
     e.preventDefault();
-    setEnvoi(true);
-    try { await onValider(f); } finally { setEnvoi(false); }
+    await onValider(f);
   };
   return (
-    <form className="eq-formulaire" onSubmit={valider}>
+    <form id={ID_FORMULAIRE} className="eq-formulaire eq-formulaire--panneau" onSubmit={valider}>
       <label className="eq-champ">Nom de l'équipe
         <input required minLength={2} maxLength={150} placeholder="Ex. Boutiques Ouaga Sud" value={f.nom}
                onChange={(e) => setF({ ...f, nom: e.target.value })} />
@@ -89,12 +89,15 @@ function FormulaireEquipe({ initial, parents, agences, enModification, onValider
           </div>
         </fieldset>
       )}
-      <div className="eq-formulaire__actions">
-        {onAnnuler && <Button type="button" variant="secondary" onClick={onAnnuler}>Annuler</Button>}
-        <Button type="submit" disabled={envoi}>{enModification ? 'Enregistrer' : 'Créer l’équipe'}</Button>
-      </div>
     </form>
   );
+}
+
+/** Affiches rangées par groupe, dans l'ordre d'apparition (l'ordre choisi par le RH). */
+function parGroupe(unites: EquipeUniteLien[]): [string, EquipeUniteLien[]][] {
+  const groupes = new Map<string, EquipeUniteLien[]>();
+  unites.forEach((u) => groupes.set(u.groupe, [...(groupes.get(u.groupe) ?? []), u]));
+  return Array.from(groupes.entries());
 }
 
 export default function EquipeUnitesPage() {
@@ -104,8 +107,10 @@ export default function EquipeUnitesPage() {
   const estRh = user ? rolesDe(user).includes('rh') : false;
   // Agences à rattacher (croisement avec les avis clients) : liste minimale réservée au RH.
   const agences = useChargement<{ id: string; nom: string; ville: string | null }[]>(() => (estRh ? equipeApi.agences() : Promise.resolve({ data: [] })));
-  const [enCours, setEnCours] = useState<string | null>(null);
-  const [cle, setCle] = useState(0); // remet le formulaire de création à zéro après un succès
+  // Panneau latéral : null = fermé, 'nouvelle' = création, sinon l'identifiant de l'équipe modifiée.
+  const [panneau, setPanneau] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const fermer = () => setPanneau(null);
 
   const parents = useMemo(() => (donnees ?? []).filter((u) => !u.parent_id), [donnees]);
   const groupes = useMemo(() => Array.from(new Set((donnees ?? []).map((u) => u.groupe))), [donnees]);
@@ -115,23 +120,29 @@ export default function EquipeUnitesPage() {
     nom: f.nom, groupe: f.groupe, metier: f.metier, effectif: Number(f.effectif), agence_ids: f.agence_ids,
   });
   const creer = async (f: Formulaire) => {
+    setEnvoi(true);
     try {
       await equipeApi.creerUnite({ ...versApi(f), parent_id: f.parent_id || null });
-      toast.success('Équipe créée. Son affiche QR est prête.');
-      setCle((k) => k + 1);
+      toast.success('Son affiche QR est prête.', 'Équipe créée');
+      fermer();
       recharger();
     } catch (e) {
       toast.error(userFacingError(e, 'L’équipe n’a pas pu être créée.'));
+    } finally {
+      setEnvoi(false);
     }
   };
   const modifier = async (id: string, f: Formulaire) => {
+    setEnvoi(true);
     try {
       await equipeApi.modifierUnite(id, versApi(f));
       toast.success('Équipe mise à jour.');
-      setEnCours(null);
+      fermer();
       recharger();
     } catch (e) {
       toast.error(userFacingError(e, 'L’équipe n’a pas pu être modifiée.'));
+    } finally {
+      setEnvoi(false);
     }
   };
   const renouveler = async (u: EquipeUniteLien) => {
@@ -156,6 +167,7 @@ export default function EquipeUnitesPage() {
   if (erreur) return <Alert tone="critical" title="Les équipes n'ont pas pu être chargées." action={<Button variant="secondary" onClick={recharger}>Réessayer</Button>} />;
   if (!donnees) return <Skeleton variant="rect" width="100%" height={480} />;
   const listeAgences = agences.donnees ?? [];
+  const modifiee = panneau && panneau !== 'nouvelle' ? donnees.find((u) => u.id === panneau) : undefined;
 
   return (
     <div className="eq-page">
@@ -165,40 +177,50 @@ export default function EquipeUnitesPage() {
                    : "Affichez le QR de votre équipe dans l'espace du personnel, ou postez son lien dans votre groupe WhatsApp. Les réponses restent anonymes."} />
       <datalist id="eq-groupes">{groupes.map((g) => <option key={g} value={g} />)}</datalist>
 
-      {estRh && <Card title="Nouvelle équipe" subtitle="Une équipe = un QR. Gardez des équipes d'au moins 5 personnes : en dessous, leurs résultats ne s'affichent jamais seuls.">
-        <FormulaireEquipe key={cle} initial={VIDE} parents={parents} agences={listeAgences} enModification={false} onValider={creer} />
-      </Card>}
+      {estRh && (
+        <Drawer open={panneau !== null} onClose={fermer}
+                title={modifiee ? `Modifier « ${modifiee.nom} »` : 'Nouvelle équipe'}
+                subtitle="Une équipe = un QR. Gardez des équipes d'au moins 5 personnes : en dessous, leurs résultats ne s'affichent jamais seuls."
+                footer={<><Button variant="secondary" onClick={fermer}>Annuler</Button>
+                  <Button type="submit" form={ID_FORMULAIRE} disabled={envoi}>{modifiee ? 'Enregistrer' : 'Créer l’équipe'}</Button></>}>
+          {panneau !== null && (
+            <FormulaireEquipe key={panneau} initial={modifiee ? versFormulaire(modifiee) : VIDE} parents={parents} agences={listeAgences}
+                              enModification={!!modifiee} onValider={(f) => (modifiee ? modifier(modifiee.id, f) : creer(f))} />
+          )}
+        </Drawer>
+      )}
 
-      <Card title={`Vos équipes (${donnees.length})`} subtitle="Imprimez l'affiche ou copiez le lien. Un lien diffusé hors de l'entreprise se remplace en un clic.">
+      <Card title={`Vos équipes (${donnees.length})`} subtitle="Imprimez l'affiche ou copiez le lien. Un lien diffusé hors de l'entreprise se remplace en un clic."
+            actions={estRh ? <Button size="sm" onClick={() => setPanneau('nouvelle')}>Nouvelle équipe</Button> : undefined}>
         {donnees.length === 0 ? (
-          <EmptyState compact title="Aucune équipe pour l'instant" message="Créez votre première équipe ci-dessus : son affiche QR apparaîtra ici." />
+          <EmptyState compact title="Aucune équipe pour l'instant"
+                      message={estRh ? 'Créez votre première équipe : son affiche QR apparaîtra ici.' : 'Les ressources humaines n’ont pas encore créé votre équipe.'}
+                      action={estRh ? { label: 'Créer une équipe', onClick: () => setPanneau('nouvelle') } : undefined} />
         ) : (
+          parGroupe(donnees).map(([groupe, liste]) => (
+          <section key={groupe} className="eq-affiches__groupe">
+          <h3 className="eq-groupe">{groupe} <span>({liste.length})</span></h3>
           <div className="eq-affiches">
-            {donnees.map((u) => (
-              <div key={u.id} className={`eq-affiche${enCours === u.id ? ' eq-affiche--edition' : ''}`}>
-                {enCours === u.id ? (
-                  <FormulaireEquipe initial={versFormulaire(u)} parents={parents} agences={listeAgences} enModification
-                                    onValider={(f) => modifier(u.id, f)} onAnnuler={() => setEnCours(null)} />
-                ) : (
-                  <>
-                    <QrCodeSvg url={u.lien} taille={132} titre={`QR code du baromètre de ${u.nom}`} />
-                    <b>{u.nom}</b>
-                    <span className="eq-aide">
-                      {u.groupe} · {LIBELLE_METIER[u.metier as EquipeMetier] ?? u.metier} · {u.effectif} pers.
-                      {u.parent_id && <><br />Dans : {nomDe(u.parent_id)}</>}
-                      {u.agences.length > 0 && <><br />{u.agences.length} agence{u.agences.length > 1 ? 's' : ''} rattachée{u.agences.length > 1 ? 's' : ''}</>}
-                    </span>
-                    <a className="eq-affiche__lien" href={u.lien} target="_blank" rel="noreferrer" title={u.lien}>{u.lien.replace(/^https?:\/\//, '')}</a>
-                    <div className="eq-affiche__actions">
-                      <Button size="sm" variant="secondary" block onClick={() => copier(u.lien)}>Copier le lien</Button>
-                      {estRh && <Button size="sm" variant="ghost" onClick={() => setEnCours(u.id)}>Modifier</Button>}
-                      {estRh && <Button size="sm" variant="ghost" onClick={() => renouveler(u)}>Nouveau lien</Button>}
-                    </div>
-                  </>
-                )}
+            {liste.map((u) => (
+              <div key={u.id} className="eq-affiche">
+                <QrCodeSvg url={u.lien} taille={132} titre={`QR code du baromètre de ${u.nom}`} />
+                <b>{u.nom}</b>
+                <span className="eq-aide">
+                  {[u.groupe, LIBELLE_METIER[u.metier as EquipeMetier] ?? u.metier].filter((x, i, t) => t.indexOf(x) === i).join(' · ')} · {u.effectif} pers.
+                  {u.parent_id && <><br />Dans : {nomDe(u.parent_id)}</>}
+                  {u.agences.length > 0 && <><br />{u.agences.length} agence{u.agences.length > 1 ? 's' : ''} rattachée{u.agences.length > 1 ? 's' : ''}</>}
+                </span>
+                <a className="eq-affiche__lien" href={u.lien} target="_blank" rel="noreferrer" title={u.lien}>{u.lien.replace(/^https?:\/\//, '')}</a>
+                <div className="eq-affiche__actions">
+                  <Button size="sm" variant="secondary" block onClick={() => copier(u.lien)}>Copier le lien</Button>
+                  {estRh && <Button size="sm" variant="ghost" onClick={() => setPanneau(u.id)}>Modifier</Button>}
+                  {estRh && <Button size="sm" variant="ghost" onClick={() => renouveler(u)}>Nouveau lien</Button>}
+                </div>
               </div>
             ))}
           </div>
+          </section>
+          ))
         )}
         <MentionAnonymat seuil={5} />
       </Card>

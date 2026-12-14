@@ -4,8 +4,10 @@ import { rolesDe } from '../../components/layout/navigation';
 import { equipeApi } from '../../services/api';
 import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
+import Badge from '../../components/ui/Badge';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
+import Drawer from '../../components/ui/Drawer';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
@@ -42,17 +44,21 @@ function Idees() {
           </button>
         ))}
       </div>
-      {courant.idees.map((i, k) => (
-        <div key={k} className="eq-idee">
-          {i.texte}
-          <div className="eq-idee__meta">{i.unite} · semaine du {dateCourte(i.semaine)}</div>
-        </div>
-      ))}
+      <div className="eq-idees">
+        {courant.idees.map((i, k) => (
+          <div key={k} className="eq-idee">
+            {i.texte}
+            <div className="eq-idee__meta">{i.unite} · semaine du {dateCourte(i.semaine)}</div>
+          </div>
+        ))}
+      </div>
     </>
   );
 }
 
-function Actions({ parChef }: { parChef: boolean }) {
+interface Panneau { ouvert: boolean; fermer: () => void }
+
+function Actions({ parChef, ouvert, fermer }: { parChef: boolean } & Panneau) {
   const toast = useToast();
   const { donnees, erreur, recharger } = useChargement(() => equipeApi.actions());
   // Équipes proposées dans le formulaire : pour un chef, les siennes (obligatoire) ; pour le RH, facultatif.
@@ -80,6 +86,8 @@ function Actions({ parChef }: { parChef: boolean }) {
       await equipeApi.ajouterAction({ ...form, echeance: form.echeance || null, unite_id: form.unite_id || null });
       setForm({ titre: '', origine: '', responsable: '', echeance: '', unite_id: seuleUnite });
       recharger();
+      fermer();
+      toast.success('Elle apparaît dans le plan d’action.', 'Action ajoutée');
     } catch (err) {
       toast.error(userFacingError(err, 'L’action n’a pas pu être créée.'));
     } finally {
@@ -91,31 +99,37 @@ function Actions({ parChef }: { parChef: boolean }) {
   if (!donnees) return <Skeleton variant="rect" width="100%" height={240} />;
   return (
     <>
-      {donnees.length === 0 && <EmptyState compact title="Aucune action pour l'instant" />}
+      {donnees.length === 0 && (
+        <EmptyState compact title="Aucune action pour l'instant"
+                    message="Partez d'un résultat du baromètre : une équipe en baisse, une question mal notée." />
+      )}
       {donnees.map((a) => (
         <div key={a.id} className="eq-action">
           <div>
             <h3>{a.titre}</h3>
-            <p>Origine : {a.origine}</p>
-            <p>{a.unite ? `${a.unite} · ` : ''}{a.responsable} · {dateCourte(a.echeance)}</p>
+            <p>{a.origine}</p>
+            <p className="eq-action__meta">{a.unite ? `${a.unite} · ` : ''}Pilote : {a.responsable} · {a.echeance ? `avant le ${dateCourte(a.echeance)}` : 'sans échéance'}</p>
           </div>
-          <label>
+          <label className="eq-statut">
             <span className="ui-sr-only">Statut de « {a.titre} »</span>
-            <select value={a.statut} onChange={(e) => changerStatut(a, e.target.value as EquipeStatutAction)}>
+            <select value={a.statut} data-statut={a.statut} onChange={(e) => changerStatut(a, e.target.value as EquipeStatutAction)}>
               {STATUTS.map((s) => <option key={s.cle} value={s.cle}>{s.libelle}</option>)}
             </select>
           </label>
         </div>
       ))}
-      <form className="eq-formulaire" onSubmit={creer}>
-        <label className="eq-champ eq-champ--large">Nouvelle action
+      <Drawer open={ouvert} onClose={fermer} title="Nouvelle action"
+              subtitle="Une action part toujours d'un résultat du baromètre."
+              footer={<><Button variant="secondary" onClick={fermer}>Annuler</Button><Button type="submit" form="eq-form-action" disabled={envoi}>Ajouter l'action</Button></>}>
+      <form id="eq-form-action" className="eq-formulaire eq-formulaire--panneau" onSubmit={creer}>
+        <label className="eq-champ eq-champ--large">Action
           <input id="eq-action-titre" required minLength={3} maxLength={200} value={form.titre} onChange={(e) => setForm({ ...form, titre: e.target.value })} />
         </label>
         <label className="eq-champ eq-champ--large">Résultat qui la motive
           <input id="eq-action-origine" required minLength={3} maxLength={300} placeholder="Ex. Boutiques Ouaga Sud : moral 3,1" value={form.origine}
                  onChange={(e) => setForm({ ...form, origine: e.target.value })} />
         </label>
-        <label className="eq-champ">Responsable (fonction)
+        <label className="eq-champ eq-champ--large">Responsable (fonction, jamais un nom)
           <input id="eq-action-responsable" required minLength={2} maxLength={120} value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} />
         </label>
         <label className="eq-champ">{parChef ? 'Équipe' : 'Équipe concernée (facultatif)'}
@@ -128,13 +142,13 @@ function Actions({ parChef }: { parChef: boolean }) {
         <label className="eq-champ">Échéance
           <input id="eq-action-echeance" type="date" value={form.echeance} onChange={(e) => setForm({ ...form, echeance: e.target.value })} />
         </label>
-        <div className="eq-formulaire__actions"><Button type="submit" disabled={envoi}>Ajouter l'action</Button></div>
       </form>
+      </Drawer>
     </>
   );
 }
 
-function Retours() {
+function Retours({ ouvert, fermer }: Panneau) {
   const toast = useToast();
   const { donnees, erreur, recharger } = useChargement(() => equipeApi.retours());
   const [form, setForm] = useState({ vous_avez_dit: '', nous_faisons: '', etat: 'En cours' });
@@ -144,6 +158,7 @@ function Retours() {
       await equipeApi.publierRetour(form);
       setForm({ vous_avez_dit: '', nous_faisons: '', etat: 'En cours' });
       recharger();
+      fermer();
       toast.success('Les employés le voient sur le lien de leur affiche.', 'Retour publié');
     } catch (err) {
       toast.error(userFacingError(err, 'Le retour n’a pas pu être publié.'));
@@ -153,39 +168,51 @@ function Retours() {
   if (!donnees) return <Skeleton variant="rect" width="100%" height={160} />;
   return (
     <>
-      {donnees.map((r: EquipeRetour) => (
-        <div key={r.id} className="eq-retour">
-          <b>Vous avez dit :</b> {r.vous_avez_dit}<br />
-          <b>Nous faisons :</b> {r.nous_faisons}<br />
-          <span className="eq-retour__etat">{r.etat}</span>
-        </div>
-      ))}
-      <form className="eq-formulaire" onSubmit={publier}>
+      {donnees.length === 0 && (
+        <EmptyState compact title="Aucun retour publié"
+                    message="Un retour par mois suffit : ce que les équipes ont dit, ce que vous faites. Ils le voient sur le lien de leur affiche." />
+      )}
+      <div className="eq-retours">
+        {donnees.map((r: EquipeRetour) => (
+          <article key={r.id} className="eq-retour">
+            <div><span className="eq-retour__cle">Vous avez dit</span><p>{r.vous_avez_dit}</p></div>
+            <div><span className="eq-retour__cle">Nous faisons</span><p>{r.nous_faisons}</p></div>
+            <Badge variant="success" label={r.etat} />
+          </article>
+        ))}
+      </div>
+      <Drawer open={ouvert} onClose={fermer} title="Publier un retour"
+              subtitle="Visible par les employés sur le lien du questionnaire de chaque équipe."
+              footer={<><Button variant="secondary" onClick={fermer}>Annuler</Button><Button type="submit" form="eq-form-retour">Publier aux employés</Button></>}>
+      <form id="eq-form-retour" className="eq-formulaire eq-formulaire--panneau" onSubmit={publier}>
         <label className="eq-champ eq-champ--large">Vous avez dit
-          <input id="eq-retour-dit" required minLength={3} maxLength={300} value={form.vous_avez_dit} onChange={(e) => setForm({ ...form, vous_avez_dit: e.target.value })} />
+          <textarea rows={3} id="eq-retour-dit" required minLength={3} maxLength={300} value={form.vous_avez_dit} onChange={(e) => setForm({ ...form, vous_avez_dit: e.target.value })} />
         </label>
         <label className="eq-champ eq-champ--large">Nous faisons
-          <input id="eq-retour-faisons" required minLength={3} maxLength={300} value={form.nous_faisons} onChange={(e) => setForm({ ...form, nous_faisons: e.target.value })} />
+          <textarea rows={3} id="eq-retour-faisons" required minLength={3} maxLength={300} value={form.nous_faisons} onChange={(e) => setForm({ ...form, nous_faisons: e.target.value })} />
         </label>
-        <label className="eq-champ">Où en est-on
+        <label className="eq-champ eq-champ--large">Où en est-on
           <input id="eq-retour-etat" required minLength={2} maxLength={80} value={form.etat} onChange={(e) => setForm({ ...form, etat: e.target.value })} />
         </label>
-        <div className="eq-formulaire__actions"><Button type="submit">Publier aux employés</Button></div>
       </form>
+      </Drawer>
     </>
   );
 }
 
 export default function EquipeEcoutePage() {
   const user = useAuthStore((s) => s.user);
+  const [panneau, setPanneau] = useState<'action' | 'retour' | null>(null);
+  const fermer = () => setPanneau(null);
+  const boutonAction = <Button size="sm" onClick={() => setPanneau('action')}>Nouvelle action</Button>;
   const estRh = user ? rolesDe(user).includes('rh') : false;
   if (!estRh) {
     // Chef d'unité : le plan d'action de ses équipes. Les idées et les commentaires bruts restent aux ressources humaines.
     return (
       <div className="eq-page">
         <PageTitle title="Plan d’action" description="Les actions de vos équipes, chacune rattachée au résultat qui la motive." />
-        <Card title="Plan d'action" subtitle="Ajoutez une action, suivez son avancement. Les ressources humaines voient tout le plan.">
-          <Actions parChef />
+        <Card title="Plan d'action" subtitle="Ajoutez une action, suivez son avancement. Les ressources humaines voient tout le plan." actions={boutonAction}>
+          <Actions parChef ouvert={panneau === 'action'} fermer={fermer} />
         </Card>
       </div>
     );
@@ -198,12 +225,13 @@ export default function EquipeEcoutePage() {
         <Card title="Boîte à idées" subtitle="Toujours ouverte. Noms et numéros masqués automatiquement, semaine seulement.">
           <Idees />
         </Card>
-        <Card title="Plan d'action" subtitle="Chaque action part d'un résultat du baromètre.">
-          <Actions parChef={false} />
+        <Card title="Plan d'action" subtitle="Chaque action part d'un résultat du baromètre." actions={boutonAction}>
+          <Actions parChef={false} ouvert={panneau === 'action'} fermer={fermer} />
         </Card>
       </div>
-      <Card title="Retour aux employés" subtitle="« Vous avez dit, nous faisons » : affiché sur le lien du questionnaire de chaque équipe.">
-        <Retours />
+      <Card title="Retour aux employés" subtitle="« Vous avez dit, nous faisons » : affiché sur le lien du questionnaire de chaque équipe."
+            actions={<Button size="sm" variant="secondary" onClick={() => setPanneau('retour')}>Publier un retour</Button>}>
+        <Retours ouvert={panneau === 'retour'} fermer={fermer} />
       </Card>
     </div>
   );

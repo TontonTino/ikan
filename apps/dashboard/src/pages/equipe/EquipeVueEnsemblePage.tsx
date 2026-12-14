@@ -11,7 +11,7 @@ import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
 import { AlertTriangleIcon, SmileIcon, ThumbsUpIcon, UsersIcon } from '../../components/common/Icons';
-import { BarreMoral, CourbesSixMois, LegendeCourbes, LIBELLE_METIER, MentionAnonymat, note, useChargement } from './equipeUi';
+import { BarreMoral, CourbesSixMois, LegendeCourbes, LIBELLE_METIER, LIBELLE_METIER_COURT, MentionAnonymat, note, useChargement } from './equipeUi';
 import type { EquipeUniteResultat, EquipeVueEnsemble } from './types';
 import './equipe.css';
 
@@ -59,16 +59,28 @@ function ListeUnites({ unites, choisie, onChoisir }: { unites: EquipeUniteResult
   );
 }
 
+/** Lecture des couleurs : la couleur ne porte jamais seule le sens, la note est toujours écrite à côté. */
+function LegendeTons() {
+  return (
+    <ul className="eq-tons" aria-label="Lecture des couleurs">
+      <li><i className="eq-ton--bon" />3,8 et plus : bon</li>
+      <li><i className="eq-ton--surveiller" />3,3 à 3,7 : à surveiller</li>
+      <li><i className="eq-ton--critique" />sous 3,3 : critique</li>
+    </ul>
+  );
+}
+
 function Themes({ themes }: { themes: EquipeVueEnsemble['themes'] }) {
   const [metier, setMetier] = useState(themes.find((t) => t.metier === 'premiere_ligne')?.metier ?? themes[0]?.metier);
   const courant = themes.find((t) => t.metier === metier);
   if (!courant) return <EmptyState compact title="Pas encore assez de réponses par métier" />;
   return (
     <>
-      <div className="eq-onglets" role="group" aria-label="Métier">
+      <div className="eq-onglets eq-onglets--plein" role="group" aria-label="Métier">
         {themes.map((t) => (
-          <button key={t.metier} type="button" aria-pressed={t.metier === metier} onClick={() => setMetier(t.metier)}>
-            {LIBELLE_METIER[t.metier] ?? t.metier}
+          <button key={t.metier} type="button" aria-pressed={t.metier === metier} onClick={() => setMetier(t.metier)}
+                  title={LIBELLE_METIER[t.metier]}>
+            {LIBELLE_METIER_COURT[t.metier] ?? t.metier}
           </button>
         ))}
       </div>
@@ -79,7 +91,7 @@ function Themes({ themes }: { themes: EquipeVueEnsemble['themes'] }) {
           <b>{note(s.score)}</b>
         </div>
       ))}
-      <p className="eq-anonymat">{courant.reponses} réponses ce mois-ci. Le score le plus bas est en haut.</p>
+      <p className="eq-anonymat">{LIBELLE_METIER[courant.metier] ?? courant.metier} : {courant.reponses} réponses ce mois-ci. Le score le plus bas est en haut.</p>
     </>
   );
 }
@@ -90,7 +102,7 @@ export default function EquipeVueEnsemblePage() {
   const estRh = user ? rolesDe(user).includes('rh') : false;
   const { donnees: v, erreur, recharger } = useChargement(() => equipeApi.vueEnsemble());
   const [choisie, setChoisie] = useState<string | null>(null);
-  const premiereAlerte = v?.alertes[0]?.unite_id ?? null;
+  const premiereAlerte = v?.alertes.find((a) => a.type === 'bas')?.unite_id ?? v?.alertes[0]?.unite_id ?? null;
   const uniteChoisie = useMemo(() => v?.unites.find((u) => u.id === (choisie ?? premiereAlerte)) ?? v?.unites.find((u) => u.visible),
     [v, choisie, premiereAlerte]);
 
@@ -115,6 +127,11 @@ export default function EquipeVueEnsemblePage() {
       </div>
     );
   }
+  const aRegarder = [...v.alertes].sort((a, b) => (a.type === b.type ? 0 : a.type === 'bas' ? -1 : 1));
+  const voir = (id: string) => {
+    setChoisie(id);
+    document.getElementById('eq-evolution')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const d = v.moral != null && v.moral_mois_precedent != null ? Math.round((v.moral - v.moral_mois_precedent) * 10) / 10 : null;
   const series = uniteChoisie ? [
     { nom: uniteChoisie.nom, valeurs: uniteChoisie.serie, couleur: 'var(--color-accent)' },
@@ -130,19 +147,32 @@ export default function EquipeVueEnsemblePage() {
           : `Baromètre anonyme de ${v.mois_courant}, ${v.effectif_total} personnes. Le moral de chaque équipe, mois par mois.`}
       />
 
-      {v.alertes.map((a) => (
-        <Alert key={a.unite_id} tone={a.type === 'baisse' ? 'critical' : 'warning'}
-               title={a.type === 'baisse' ? `Alerte préventive : ${a.unite}` : `À traiter en priorité : ${a.unite}`}>
-          {a.type === 'baisse'
-            ? `Moral en baisse deux mois de suite (${a.valeurs.map(note).join(' → ')}). Agir maintenant, avant que les clients ne le ressentent.`
-            : `Moral sous 3 sur 5 (${note(a.valeurs[a.valeurs.length - 1])}).`}
-        </Alert>
-      ))}
+      {aRegarder.length > 0 && (
+        <Card title="À regarder" subtitle="Le plus urgent en premier. Une alerte se lève dès 5 réponses, jamais sur une personne.">
+          <ol className="eq-regarder">
+            {aRegarder.map((a) => {
+              const bas = a.type === 'bas';
+              return (
+                <li key={a.unite_id} className={`eq-regarder__ligne eq-regarder__ligne--${bas ? 'critique' : 'surveiller'}`}>
+                  <span className="eq-regarder__niveau">{bas ? 'Priorité' : 'Préventif'}</span>
+                  <div className="eq-regarder__texte">
+                    <b>{a.unite}</b>
+                    <span>{bas
+                      ? `Moral sous 3 sur 5 (${note(a.valeurs[a.valeurs.length - 1])}). À traiter ce mois-ci.`
+                      : `En baisse deux mois de suite (${a.valeurs.map(note).join(' → ')}). Agir avant que les clients ne le ressentent.`}</span>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => voir(a.unite_id)}>Voir l’évolution</Button>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      )}
 
       <div className="eq-kpis">
         <KpiCard icon={<UsersIcon />} label="Participation" value={v.participation != null ? `${v.participation} %` : '—'}
                  subtitle={v.reponses != null ? `${v.reponses} réponses sur ${v.effectif_total}` : 'Pas encore assez de réponses'} />
-        <KpiCard icon={<SmileIcon />} label="Indice de moral" value={note(v.moral)} highlight
+        <KpiCard icon={<SmileIcon />} label="Indice de moral" value={note(v.moral)}
                  subtitle={parChef ? 'Sur 5, vos équipes' : 'Sur 5, toutes équipes'} sparkline={v.serie.filter((x): x is number => x != null)}
                  trend={d == null ? undefined : { value: Math.abs(d) < 0.05 ? 'stable' : `${d > 0 ? '+' : '−'}${note(Math.abs(d))}`, isPositive: d >= 0, period: `vs ${v.mois_precedent}` }} />
         <KpiCard icon={<ThumbsUpIcon />} label="eNPS du trimestre" value={v.enps == null ? '—' : `${v.enps > 0 ? '+' : ''}${v.enps}`}
@@ -152,16 +182,19 @@ export default function EquipeVueEnsemblePage() {
       </div>
 
       <div className="eq-grille">
-        <Card title="Moral par unité" subtitle="Cliquez une unité pour voir son évolution sur six mois.">
+        <Card title="Moral par unité" subtitle="Choisissez une unité pour voir son évolution sur six mois.">
+          <LegendeTons />
           <ListeUnites unites={v.unites} choisie={uniteChoisie?.id ?? null} onChoisir={setChoisie} />
           <MentionAnonymat seuil={v.seuil} />
         </Card>
         <div className="eq-colonne">
           {uniteChoisie && (
-            <Card title={`${uniteChoisie.nom} : ${note(uniteChoisie.moral)} sur 5`}>
+            <div id="eq-evolution" className="eq-ancre">
+            <Card title={uniteChoisie.nom} subtitle={`${note(uniteChoisie.moral)} sur 5 ce mois-ci, comparé à toute l’organisation.`}>
               <CourbesSixMois mois={v.mois} series={series} />
               <LegendeCourbes series={series} />
             </Card>
+            </div>
           )}
           <Card title="Ce qui pèse le plus" subtitle="Score moyen sur 5 de chaque question, par métier.">
             <Themes themes={v.themes} />

@@ -17,6 +17,13 @@ export function tonMoral(v: number | null | undefined): TonMoral | null {
   return v >= 3.8 ? 'bon' : v >= 3.3 ? 'surveiller' : 'critique';
 }
 
+/** Libellés courts pour les onglets (le libellé complet reste en info-bulle). */
+export const LIBELLE_METIER_COURT: Record<string, string> = {
+  premiere_ligne: 'Première ligne',
+  siege: 'Siège',
+  technique: 'Technique',
+};
+
 export const LIBELLE_METIER: Record<string, string> = {
   premiere_ligne: 'Boutiques et service client',
   siege: 'Siège',
