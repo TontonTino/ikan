@@ -33,6 +33,15 @@ equipe_unite_agences = Table(
     Column("agence_id", UUID(as_uuid=True), ForeignKey("agences.id", ondelete="CASCADE"), primary_key=True),
 )
 
+# Chefs d'unité : un compte (rôle principal ou cumulé CHEF_UNITE) responsable d'une ou plusieurs unités racines. Il ne voit que
+# celles-ci (et leurs sous-unités), toujours agrégées, sans les commentaires bruts.
+equipe_unite_chefs = Table(
+    "equipe_unite_chefs",
+    Base.metadata,
+    Column("unite_id", UUID(as_uuid=True), ForeignKey("equipe_unites.id", ondelete="CASCADE"), primary_key=True),
+    Column("utilisateur_id", UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), primary_key=True, index=True),
+)
+
 
 class EquipeUnite(Base):
     """Unité d'écoute (direction, zone de boutiques, plateau, région technique). `parent_id` : sous-unité (une boutique dans sa
@@ -58,6 +67,7 @@ class EquipeUnite(Base):
     date_creation: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     agences = relationship("Agence", secondary=equipe_unite_agences, lazy="selectin")
+    chefs = relationship("Utilisateur", secondary=equipe_unite_chefs, lazy="selectin")
 
 
 class EquipeReponse(Base):
@@ -113,6 +123,10 @@ class EquipeAction(Base):
     titre: Mapped[str] = mapped_column(String(200), nullable=False)
     origine: Mapped[str] = mapped_column(String(300), nullable=False)
     responsable: Mapped[str] = mapped_column(String(120), nullable=False)   # une fonction, pas une personne
+    # Unité concernée (facultatif) : une action proposée par un chef d'unité est toujours rattachée à l'une de ses unités.
+    unite_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("equipe_unites.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     echeance: Mapped[date | None] = mapped_column(Date, nullable=True)
     statut: Mapped[str] = mapped_column(String(20), nullable=False, default="a_faire")
     date_creation: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

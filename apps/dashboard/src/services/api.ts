@@ -254,18 +254,32 @@ export const equipeApi = {
   unites: () => api.get<import('../pages/equipe/types').EquipeUniteLien[]>('/equipe/unites'),
   idees: () => api.get<import('../pages/equipe/types').EquipeThemeIdees[]>('/equipe/idees'),
   actions: () => api.get<import('../pages/equipe/types').EquipeAction[]>('/equipe/actions'),
-  ajouterAction: (data: { titre: string; origine: string; responsable: string; echeance?: string | null }) =>
+  ajouterAction: (data: { titre: string; origine: string; responsable: string; echeance?: string | null; unite_id?: string | null }) =>
     api.post<import('../pages/equipe/types').EquipeAction>('/equipe/actions', data),
   modifierAction: (id: string, data: { statut?: import('../pages/equipe/types').EquipeStatutAction }) =>
     api.patch<import('../pages/equipe/types').EquipeAction>(`/equipe/actions/${id}`, data),
   retours: () => api.get<import('../pages/equipe/types').EquipeRetour[]>('/equipe/retours'),
   publierRetour: (data: { vous_avez_dit: string; nous_faisons: string; etat?: string }) =>
     api.post<import('../pages/equipe/types').EquipeRetour>('/equipe/retours', data),
+  agences: () => api.get<{ id: string; nom: string; ville: string | null }[]>('/equipe/agences'),
+  chefs: () => api.get<import('../pages/equipe/types').EquipeChef[]>('/equipe/chefs'),
+  candidatsChefs: () => api.get<{ id: string; nom: string; prenom: string; agence: string | null }[]>('/equipe/chefs/candidats'),
+  creerChef: (data: { nom: string; prenom: string; email: string; password: string; unite_ids: string[] }) =>
+    api.post<import('../pages/equipe/types').EquipeChef>('/equipe/chefs', data),
+  ajouterCumul: (data: { utilisateur_id: string; unite_ids: string[] }) =>
+    api.post<import('../pages/equipe/types').EquipeChef>('/equipe/chefs/cumul', data),
+  modifierChef: (id: string, unite_ids: string[]) => api.patch<import('../pages/equipe/types').EquipeChef>(`/equipe/chefs/${id}`, { unite_ids }),
+  retirerChef: (id: string) => api.delete(`/equipe/chefs/${id}`),
   creerUnite: (data: { nom: string; groupe: string; metier: string; effectif: number; parent_id?: string | null; agence_ids: string[] }) =>
     api.post<import('../pages/equipe/types').EquipeUniteLien>('/equipe/unites', data),
   modifierUnite: (id: string, data: { nom?: string; groupe?: string; metier?: string; effectif?: number; agence_ids?: string[] }) =>
     api.patch<import('../pages/equipe/types').EquipeUniteLien>(`/equipe/unites/${id}`, data),
   nouveauCode: (id: string) => api.post<import('../pages/equipe/types').EquipeUniteLien>(`/equipe/unites/${id}/nouveau-code`),
+};
+
+// ── Direction : tableau du dirigeant (chiffres agrégés seulement) ──
+export const directionApi = {
+  tableau: () => api.get<import('../pages/direction/types').TableauDirection>('/direction/tableau'),
 };
 
 // ── Issues ────────────────────────────────────────────

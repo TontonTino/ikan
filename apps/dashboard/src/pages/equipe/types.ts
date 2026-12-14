@@ -34,6 +34,10 @@ export interface EquipeThemeScore {
 }
 
 export interface EquipeVueEnsemble {
+  /** « organisation » (RH, direction) ou « unites » (chef d'unité : ses unités seulement). */
+  perimetre?: 'organisation' | 'unites';
+  /** Vue d'un chef : la moyenne de l'organisation, en repère. */
+  serie_organisation?: (number | null)[];
   seuil: number;
   mois: EquipeMois[];
   mois_courant: string;
@@ -98,6 +102,9 @@ export interface EquipeAction {
   responsable: string;
   echeance: string | null;
   statut: EquipeStatutAction;
+  /** Équipe concernée (toujours renseignée pour une action d'un chef d'unité). */
+  unite_id?: string | null;
+  unite?: string | null;
 }
 
 export interface EquipeRetour {
@@ -105,4 +112,16 @@ export interface EquipeRetour {
   vous_avez_dit: string;
   nous_faisons: string;
   etat: string;
+}
+
+export interface EquipeChef {
+  id: string;
+  nom: string;
+  prenom: string;
+  email: string;
+  active: boolean;
+  /** Vrai : responsable d'agence qui est AUSSI chef d'unité (un compte, deux sections de menu). */
+  cumul: boolean;
+  agence: string | null;
+  unites: { id: string; nom: string }[];
 }

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useAuthStore } from '../../stores/authStore';
+import { rolesDe } from '../../components/layout/navigation';
 import { equipeApi } from '../../services/api';
 import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
@@ -50,10 +52,17 @@ function Idees() {
   );
 }
 
-function Actions() {
+function Actions({ parChef }: { parChef: boolean }) {
   const toast = useToast();
   const { donnees, erreur, recharger } = useChargement(() => equipeApi.actions());
-  const [form, setForm] = useState({ titre: '', origine: '', responsable: '', echeance: '' });
+  // Équipes proposées dans le formulaire : pour un chef, les siennes (obligatoire) ; pour le RH, facultatif.
+  const unites = useChargement(() => equipeApi.unites());
+  const principales = (unites.donnees ?? []).filter((u) => !u.parent_id);
+  const [form, setForm] = useState({ titre: '', origine: '', responsable: '', echeance: '', unite_id: '' });
+  const seuleUnite = parChef && principales.length === 1 ? principales[0].id : '';
+  useEffect(() => {
+    if (seuleUnite) setForm((f) => (f.unite_id ? f : { ...f, unite_id: seuleUnite }));
+  }, [seuleUnite]);
   const [envoi, setEnvoi] = useState(false);
 
   const changerStatut = async (a: EquipeAction, statut: EquipeStatutAction) => {
@@ -68,8 +77,8 @@ function Actions() {
     e.preventDefault();
     setEnvoi(true);
     try {
-      await equipeApi.ajouterAction({ ...form, echeance: form.echeance || null });
-      setForm({ titre: '', origine: '', responsable: '', echeance: '' });
+      await equipeApi.ajouterAction({ ...form, echeance: form.echeance || null, unite_id: form.unite_id || null });
+      setForm({ titre: '', origine: '', responsable: '', echeance: '', unite_id: seuleUnite });
       recharger();
     } catch (err) {
       toast.error(userFacingError(err, 'L’action n’a pas pu être créée.'));
@@ -88,7 +97,7 @@ function Actions() {
           <div>
             <h3>{a.titre}</h3>
             <p>Origine : {a.origine}</p>
-            <p>{a.responsable} · {dateCourte(a.echeance)}</p>
+            <p>{a.unite ? `${a.unite} · ` : ''}{a.responsable} · {dateCourte(a.echeance)}</p>
           </div>
           <label>
             <span className="ui-sr-only">Statut de « {a.titre} »</span>
@@ -108,6 +117,13 @@ function Actions() {
         </label>
         <label className="eq-champ">Responsable (fonction)
           <input id="eq-action-responsable" required minLength={2} maxLength={120} value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} />
+        </label>
+        <label className="eq-champ">{parChef ? 'Équipe' : 'Équipe concernée (facultatif)'}
+          <select id="eq-action-unite" required={parChef} value={form.unite_id} onChange={(e) => setForm({ ...form, unite_id: e.target.value })}>
+            {!parChef && <option value="">Toute l'organisation</option>}
+            {parChef && principales.length !== 1 && <option value="">Choisir…</option>}
+            {principales.map((u) => <option key={u.id} value={u.id}>{u.nom}</option>)}
+          </select>
         </label>
         <label className="eq-champ">Échéance
           <input id="eq-action-echeance" type="date" value={form.echeance} onChange={(e) => setForm({ ...form, echeance: e.target.value })} />
@@ -161,6 +177,19 @@ function Retours() {
 }
 
 export default function EquipeEcoutePage() {
+  const user = useAuthStore((s) => s.user);
+  const estRh = user ? rolesDe(user).includes('rh') : false;
+  if (!estRh) {
+    // Chef d'unité : le plan d'action de ses équipes. Les idées et les commentaires bruts restent aux ressources humaines.
+    return (
+      <div className="eq-page">
+        <PageTitle title="Plan d’action" description="Les actions de vos équipes, chacune rattachée au résultat qui la motive." />
+        <Card title="Plan d'action" subtitle="Ajoutez une action, suivez son avancement. Les ressources humaines voient tout le plan.">
+          <Actions parChef />
+        </Card>
+      </div>
+    );
+  }
   return (
     <div className="eq-page">
       <PageTitle title="Idées, actions et retours"
@@ -170,7 +199,7 @@ export default function EquipeEcoutePage() {
           <Idees />
         </Card>
         <Card title="Plan d'action" subtitle="Chaque action part d'un résultat du baromètre.">
-          <Actions />
+          <Actions parChef={false} />
         </Card>
       </div>
       <Card title="Retour aux employés" subtitle="« Vous avez dit, nous faisons » : affiché sur le lien du questionnaire de chaque équipe.">

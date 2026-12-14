@@ -1,6 +1,6 @@
 // Types TypeScript pour IKAN AI Dashboard
 
-export type UserRole = 'admin' | 'cx_manager' | 'agency_manager';
+export type UserRole = 'admin' | 'cx_manager' | 'agency_manager' | 'rh' | 'chef_unite' | 'direction';
 export type SentimentType = 'positif' | 'neutre' | 'negatif';
 export type CriticiteType = 'faible' | 'moyenne' | 'elevee' | 'critique';
 export type IdeaStatus = 'nouveau' | 'en_cours' | 'traite' | 'rejete';
@@ -12,6 +12,8 @@ export interface User {
   prenom: string;
   email: string;
   role: UserRole;
+  /** Second rôle cumulé (aujourd'hui : chef d'unité, pour un responsable d'agence) : le menu affiche les deux sections. */
+  role_secondaire?: UserRole | null;
   organisation_id: string;
   agence_id?: string;
   organisation_nom?: string;

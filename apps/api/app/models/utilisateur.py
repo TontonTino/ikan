@@ -5,7 +5,7 @@ Le client (qui scanne le QR code) n'a PAS de compte — feedbacks anonymes.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import String, DateTime, Boolean, ForeignKey, Enum, Integer, func
+from sqlalchemy import CheckConstraint, String, DateTime, Boolean, ForeignKey, Enum, Integer, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -15,6 +15,9 @@ from app.models.enums import UserRole
 
 class Utilisateur(Base):
     __tablename__ = "utilisateurs"
+    __table_args__ = (
+        CheckConstraint("role_secondaire IS NULL OR role_secondaire = 'CHEF_UNITE'", name="ck_utilisateurs_role_secondaire"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -31,6 +34,9 @@ class Utilisateur(Base):
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     mot_de_passe_hash: Mapped[str] = mapped_column(String(500), nullable=False)
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), nullable=False)
+    # Second rôle cumulé (voir ROLES_SECONDAIRES) : le menu affiche les deux sections. Les contrôles « clients » existants ne regardent
+    # que `role` ; seuls les contrôles du mode Équipe consultent aussi ce champ (via `roles`).
+    role_secondaire: Mapped[UserRole | None] = mapped_column(Enum(UserRole), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"), nullable=True
@@ -56,6 +62,11 @@ class Utilisateur(Base):
     historique_actions: Mapped[list["HistoriqueAction"]] = relationship(
         "HistoriqueAction", back_populates="utilisateur", cascade="all, delete-orphan"
     )
+
+    @property
+    def roles(self) -> frozenset:
+        """Rôle principal + rôle cumulé éventuel."""
+        return frozenset(r for r in (self.role, self.role_secondaire) if r is not None)
 
     @property
     def organisation_nom(self) -> str | None:

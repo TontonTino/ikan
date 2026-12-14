@@ -28,8 +28,10 @@ FICHIER = API_DIR / "alembic" / "versions" / "033_journal_audit.py"
 REV, REV_PRECEDENTE = "033_journal_audit", "032_demande_contact_traitement"
 SUIVANTE = "034_alerte_episodes"             # migration suivante (épisodes d'alerte) : la 033 n'est plus la tête
 PURGE = "035_demande_contact_effacement"     # purge des coordonnées
-TETE = "036_mode_equipe"                     # tête actuelle (mode Équipe)
-TABLES_EQUIPE = ("equipe_actions", "equipe_idees", "equipe_reponses", "equipe_retours", "equipe_unite_agences", "equipe_unites")
+EQUIPE = "036_mode_equipe"                    # mode Équipe
+TETE = "037_roles_equipe_direction"          # tête actuelle (rôles RH, chef d'unité, direction)
+TABLES_EQUIPE = ("equipe_actions", "equipe_idees", "equipe_reponses", "equipe_retours", "equipe_unite_agences", "equipe_unite_chefs",
+                 "equipe_unites")
 
 assert not est_base_de_production(TEST_DATABASE_URL), "TEST_DATABASE_URL vise la production : tests arrêtés"
 assert "localhost" in TEST_DATABASE_URL or "127.0.0.1" in TEST_DATABASE_URL, "TEST_DATABASE_URL doit être une base LOCALE jetable"
@@ -58,7 +60,8 @@ def ligne_sql(action="compte.cree", resultat="succes"):
 def test_la_tete_alembic_est_unique_et_la_033_reste_dans_la_chaine():
     scripts = ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini")))
     assert scripts.get_heads() == [TETE]
-    assert scripts.get_revision(TETE).down_revision == PURGE
+    assert scripts.get_revision(TETE).down_revision == EQUIPE
+    assert scripts.get_revision(EQUIPE).down_revision == PURGE
     assert scripts.get_revision(PURGE).down_revision == SUIVANTE
     assert scripts.get_revision(SUIVANTE).down_revision == REV
     assert scripts.get_revision(REV).down_revision == REV_PRECEDENTE
@@ -189,9 +192,9 @@ def test_depuis_la_version_032_la_migration_n_ajoute_que_cette_table(pg):
         assert c.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == TETE
     # les tables nouvelles de 033, 034 et 036 (mode Équipe), rien d'autre
     assert sorted(set(apres) - set(avant)) == sorted(["alerte_episodes", "journal_audit", *TABLES_EQUIPE])
-    # Aucune autre table modifiée, hormis la seule colonne ajoutée par la 035 (date d'effacement des coordonnées).
+    # Aucune autre table modifiée, hormis la colonne de la 035 (date d'effacement des coordonnées) et le rôle cumulé de la 037.
     assert [x for x in colonnes_apres if x[0] not in ("journal_audit", "alerte_episodes", *TABLES_EQUIPE)] == sorted(
-        [*colonnes_avant, ("demandes_contact", "coordonnees_effacees_le")])
+        [*colonnes_avant, ("demandes_contact", "coordonnees_effacees_le"), ("utilisateurs", "role_secondaire")])
 
 
 def test_la_migration_pose_le_delai_de_verrou_de_5_secondes():

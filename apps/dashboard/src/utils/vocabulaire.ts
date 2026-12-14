@@ -52,6 +52,9 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Administrateur',
   cx_manager: 'Responsable expérience client',
   agency_manager: 'Responsable d’agence',
+  rh: 'Ressources humaines',
+  chef_unite: 'Chef d’unité',
+  direction: 'Direction',
 };
 
 /**
@@ -77,6 +80,9 @@ export const ROLE_LABELS_PLURIEL: Record<UserRole, string> = {
   admin: 'Administrateurs',
   cx_manager: 'Responsables expérience client',
   agency_manager: 'Responsables d’agence',
+  rh: 'Ressources humaines',
+  chef_unite: 'Chefs d’unité',
+  direction: 'Direction',
 };
 
 /** Le rôle en milieu de phrase : « votre responsable expérience client ». */

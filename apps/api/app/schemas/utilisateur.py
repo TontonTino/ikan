@@ -54,6 +54,7 @@ class UtilisateurResponse(BaseModel):
     prenom: str
     email: str
     role: UserRole
+    role_secondaire: UserRole | None = None   # second rôle cumulé (chef d'unité) : le menu affiche les deux sections
     active: bool
     date_creation: datetime
     organisation_nom: str | None = None

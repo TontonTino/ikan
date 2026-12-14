@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { equipeApi } from '../../services/api';
+import { useAuthStore } from '../../stores/authStore';
+import { rolesDe } from '../../components/layout/navigation';
 import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
 import KpiCard from '../../components/ui/KpiCard';
@@ -84,6 +86,8 @@ function Themes({ themes }: { themes: EquipeVueEnsemble['themes'] }) {
 
 export default function EquipeVueEnsemblePage() {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const estRh = user ? rolesDe(user).includes('rh') : false;
   const { donnees: v, erreur, recharger } = useChargement(() => equipeApi.vueEnsemble());
   const [choisie, setChoisie] = useState<string | null>(null);
   const premiereAlerte = v?.alertes[0]?.unite_id ?? null;
@@ -94,28 +98,36 @@ export default function EquipeVueEnsemblePage() {
     return <Alert tone="critical" title="Les résultats des équipes n'ont pas pu être chargés." action={<Button variant="secondary" onClick={recharger}>Réessayer</Button>} />;
   }
   if (!v) return <Skeleton variant="rect" width="100%" height={480} />;
+  const parChef = v.perimetre === 'unites';
+  const titre = parChef ? 'Écoute de mon équipe' : 'Écoute des équipes';
   if (v.unites.length === 0) {
     return (
       <div className="eq-page">
-        <PageTitle title="Écoute des équipes" description="Le baromètre anonyme de vos employés, mois par mois." />
-        <EmptyState title="Aucune équipe d'écoute pour l'instant"
-                    message="Créez vos équipes (directions, zones de boutiques, plateaux, régions), puis affichez leur QR ou postez leur lien dans leur groupe WhatsApp. Les résultats apparaissent dès 5 réponses."
-                    action={{ label: 'Créer mes équipes', onClick: () => navigate('/equipe/equipes') }} />
+        <PageTitle title={titre} description="Le baromètre anonyme de vos employés, mois par mois." />
+        {estRh ? (
+          <EmptyState title="Aucune équipe d'écoute pour l'instant"
+                      message="Créez vos équipes (directions, zones de boutiques, plateaux, régions), puis affichez leur QR ou postez leur lien dans leur groupe WhatsApp. Les résultats apparaissent dès 5 réponses."
+                      action={{ label: 'Créer mes équipes', onClick: () => navigate('/equipe/equipes') }} />
+        ) : (
+          <EmptyState title="Aucune équipe ne vous est encore confiée"
+                      message="Les ressources humaines vous rattachent à votre équipe. Dès que c'est fait, ses résultats apparaissent ici à partir de 5 réponses." />
+        )}
       </div>
     );
   }
   const d = v.moral != null && v.moral_mois_precedent != null ? Math.round((v.moral - v.moral_mois_precedent) * 10) / 10 : null;
   const series = uniteChoisie ? [
     { nom: uniteChoisie.nom, valeurs: uniteChoisie.serie, couleur: 'var(--color-accent)' },
-    { nom: 'Toute l’organisation', valeurs: v.serie, couleur: 'var(--dataviz-neutral)', pointille: true },
+    { nom: 'Toute l’organisation', valeurs: v.serie_organisation ?? v.serie, couleur: 'var(--dataviz-neutral)', pointille: true },
   ] : [];
 
   return (
     <div className="eq-page">
       <PageTitle
-        title="Écoute des équipes"
-        description={`Baromètre anonyme de ${v.mois_courant}, ${v.effectif_total} personnes. Le moral de chaque équipe, mois par mois.`}
-        actions={<Button variant="secondary" onClick={() => navigate('/equipe/croisement')}>Croiser avec les clients</Button>}
+        title={titre}
+        description={parChef
+          ? `Baromètre anonyme de ${v.mois_courant}, ${v.effectif_total} personnes. Les commentaires restent lus par les ressources humaines.`
+          : `Baromètre anonyme de ${v.mois_courant}, ${v.effectif_total} personnes. Le moral de chaque équipe, mois par mois.`}
       />
 
       {v.alertes.map((a) => (
@@ -131,7 +143,7 @@ export default function EquipeVueEnsemblePage() {
         <KpiCard icon={<UsersIcon />} label="Participation" value={v.participation != null ? `${v.participation} %` : '—'}
                  subtitle={v.reponses != null ? `${v.reponses} réponses sur ${v.effectif_total}` : 'Pas encore assez de réponses'} />
         <KpiCard icon={<SmileIcon />} label="Indice de moral" value={note(v.moral)} highlight
-                 subtitle="Sur 5, toutes équipes" sparkline={v.serie.filter((x): x is number => x != null)}
+                 subtitle={parChef ? 'Sur 5, vos équipes' : 'Sur 5, toutes équipes'} sparkline={v.serie.filter((x): x is number => x != null)}
                  trend={d == null ? undefined : { value: Math.abs(d) < 0.05 ? 'stable' : `${d > 0 ? '+' : '−'}${note(Math.abs(d))}`, isPositive: d >= 0, period: `vs ${v.mois_precedent}` }} />
         <KpiCard icon={<ThumbsUpIcon />} label="eNPS du trimestre" value={v.enps == null ? '—' : `${v.enps > 0 ? '+' : ''}${v.enps}`}
                  subtitle="Recommander l'entreprise comme employeur" hint="% de notes 9-10 moins % de notes 0-6, sur 3 mois." />

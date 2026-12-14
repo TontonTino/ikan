@@ -26,6 +26,8 @@ from app.services.acces_agence import verifier_agence_dans_organisation
 router = APIRouter()
 
 # Champs dont l'avant/après est écrit dans le journal d'audit (jamais le mot de passe ni son hachage).
+# L'administrateur IKAN AI ouvre les comptes « tête » d'une organisation : CX Manager (clients), RH (équipes), Direction.
+ROLES_GERES_PAR_ADMIN = (UserRole.CX_MANAGER, UserRole.RH, UserRole.DIRECTION)
 CHAMPS_COMPTE_JOURNALISES = ("role", "active", "agence_id", "email")
 
 MESSAGE_EMAIL_UTILISE = "Email déjà utilisé"
@@ -62,12 +64,12 @@ def list_utilisateurs(
 ):
     """
     Liste les utilisateurs selon le rôle :
-    - Admin : uniquement les CX Managers qu'il a créés
+    - Admin : les CX Managers, RH et Direction de ses organisations
     - CX Manager : uniquement les Agency Managers (Chefs d'agence) de son organisation
     """
     if current_user.role == UserRole.ADMIN:
         query = db.query(Utilisateur).filter(
-            Utilisateur.role == UserRole.CX_MANAGER,
+            Utilisateur.role.in_(ROLES_GERES_PAR_ADMIN),
             (Utilisateur.created_by_id == current_user.id) | (Utilisateur.created_by_id.is_(None)),
         )
         if org_id:
@@ -112,10 +114,10 @@ def create_utilisateur(
         verifier_agence_dans_organisation(db, target_agence_id, target_org_id)
     else:
         # Admin
-        if data.role != UserRole.CX_MANAGER:
-            raise HTTPException(status_code=403, detail="Un Administrateur ne peut créer que des comptes CX Manager")
+        if data.role not in ROLES_GERES_PAR_ADMIN:
+            raise HTTPException(status_code=403, detail="Un Administrateur ne crée que des comptes CX Manager, RH ou Direction")
         if not data.organisation_id:
-            raise HTTPException(status_code=400, detail="L'organisation est obligatoire pour créer un CX Manager")
+            raise HTTPException(status_code=400, detail="L'organisation est obligatoire pour créer ce compte")
         
         # Vérification que l'organisation a bien été créée par cet admin
         from app.models.organisation import Organisation
@@ -127,9 +129,10 @@ def create_utilisateur(
             raise HTTPException(status_code=404, detail="Organisation introuvable ou non autorisée")
         
         target_org_id = data.organisation_id
-        exiger_place_dans_le_forfait(db, target_org_id, QUOTA_CX_MANAGERS)
+        if data.role == UserRole.CX_MANAGER:   # le forfait limite les CX Managers ; RH et Direction n'entrent pas dans ce quota
+            exiger_place_dans_le_forfait(db, target_org_id, QUOTA_CX_MANAGERS)
         # L'Admin peut rattacher l'utilisateur à une agence, uniquement de l'organisation cible.
-        target_agence_id = data.agence_id
+        target_agence_id = data.agence_id if data.role == UserRole.CX_MANAGER else None   # RH et Direction : aucune agence
         if target_agence_id is not None:
             verifier_agence_dans_organisation(db, target_agence_id, target_org_id)
 
@@ -165,7 +168,7 @@ def get_utilisateur(
     query = db.query(Utilisateur).filter(Utilisateur.id == user_id)
     if current_user.role == UserRole.ADMIN:
         query = query.filter(
-            Utilisateur.role == UserRole.CX_MANAGER,
+            Utilisateur.role.in_(ROLES_GERES_PAR_ADMIN),
             (Utilisateur.created_by_id == current_user.id) | (Utilisateur.created_by_id.is_(None))
         )
     elif current_user.role == UserRole.CX_MANAGER:
@@ -191,7 +194,7 @@ def update_utilisateur(
     query = db.query(Utilisateur).filter(Utilisateur.id == user_id)
     if current_user.role == UserRole.ADMIN:
         query = query.filter(
-            Utilisateur.role == UserRole.CX_MANAGER,
+            Utilisateur.role.in_(ROLES_GERES_PAR_ADMIN),
             (Utilisateur.created_by_id == current_user.id) | (Utilisateur.created_by_id.is_(None))
         )
     elif current_user.role == UserRole.CX_MANAGER:
@@ -220,7 +223,7 @@ def update_utilisateur(
     if user.role == UserRole.AGENCY_MANAGER and "agence_id" in updates and updates["agence_id"] is None:
         raise HTTPException(status_code=422, detail=MESSAGE_DETACHEMENT_REFUSE)
     if "role" in updates:
-        if current_user.role == UserRole.ADMIN and updates["role"] != UserRole.CX_MANAGER:
+        if current_user.role == UserRole.ADMIN and updates["role"] not in ROLES_GERES_PAR_ADMIN:
             raise HTTPException(status_code=403, detail="Modification de rôle non autorisée")
         elif current_user.role == UserRole.CX_MANAGER and updates["role"] != UserRole.AGENCY_MANAGER:
             raise HTTPException(status_code=403, detail="Modification de rôle non autorisée")
@@ -270,7 +273,7 @@ def delete_utilisateur(
     query = db.query(Utilisateur).filter(Utilisateur.id == user_id)
     if current_user.role == UserRole.ADMIN:
         query = query.filter(
-            Utilisateur.role == UserRole.CX_MANAGER,
+            Utilisateur.role.in_(ROLES_GERES_PAR_ADMIN),
             (Utilisateur.created_by_id == current_user.id) | (Utilisateur.created_by_id.is_(None))
         )
     elif current_user.role == UserRole.CX_MANAGER:

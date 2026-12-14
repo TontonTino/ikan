@@ -1,0 +1,58 @@
+/* Tableau de direction — tokens du système uniquement. */
+
+.dir-synthese {
+  position: relative;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-encre);
+  color: var(--color-text-inverse);
+}
+.dir-synthese__trait { display: block; width: 36px; height: 3px; border-radius: 2px; background: var(--color-citron); margin-bottom: var(--space-3); }
+.dir-synthese h2 { margin: 0 0 var(--space-3); font-size: var(--text-lg); font-weight: var(--weight-semibold); color: var(--color-text-inverse); }
+.dir-synthese ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.dir-synthese li { position: relative; padding-left: 18px; font-size: var(--text-base); line-height: 1.55; color: rgba(255, 255, 255, 0.88); }
+.dir-synthese li::before {
+  content: ''; position: absolute; left: 0; top: 0.65em; width: 6px; height: 6px; border-radius: 50%; background: var(--color-citron);
+}
+.dir-synthese p { margin: 0; color: rgba(255, 255, 255, 0.82); line-height: 1.55; }
+
+.dir-sante { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }
+
+.dir-quadrants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.dir-quadrant { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--color-trait); background: var(--color-surface); }
+.dir-quadrant h3 { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-encre); }
+.dir-quadrant__aide { margin: 2px 0 var(--space-2); font-size: var(--text-xs); color: var(--color-text-2); }
+.dir-quadrant ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.dir-quadrant__vide { margin: 0; font-size: var(--text-sm); color: var(--color-text-2); }
+.dir-quadrant--priorite { background: var(--color-critique-fond); border-color: transparent; }
+.dir-quadrant--priorite h3, .dir-quadrant--priorite ul { color: var(--color-critique-texte); }
+.dir-quadrant--a_valoriser { background: var(--color-bon-fond); border-color: transparent; }
+
+.dir-priorite { padding: var(--space-3) 0; border-top: 1px solid var(--color-trait); }
+.dir-priorite:first-child { border-top: 0; padding-top: 0; }
+.dir-priorite header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.dir-priorite h3 { margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.dir-priorite dl { margin: 0; display: grid; gap: var(--space-1); }
+.dir-priorite dl div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-2); font-size: var(--text-sm); }
+.dir-priorite dt { color: var(--color-text-2); }
+.dir-priorite dd { margin: 0; font-weight: var(--weight-semibold); color: var(--color-encre); }
+.dir-priorite__chiffres { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--color-text-2); }
+
+.dir-progression { margin-bottom: var(--space-4); }
+.dir-progression__tete { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); margin-bottom: 6px; }
+.dir-progression__barre { height: 8px; border-radius: 99px; background: var(--color-neutre-fond); overflow: hidden; }
+.dir-progression__barre span { display: block; height: 100%; border-radius: 99px; background: var(--color-marque); }
+.dir-progression__retard { margin: 6px 0 0; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-critique-texte); }
+.dir-retours { margin: 0; font-size: var(--text-sm); color: var(--color-text-2); }
+.dir-retours b { color: var(--color-encre); font-size: var(--text-base); }
+
+.dir-fiabilite { display: grid; gap: var(--space-4); margin-bottom: var(--space-3); }
+.dir-fiabilite > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.dir-fiabilite__valeur { font-size: 1.75rem; font-weight: var(--weight-semibold); letter-spacing: -0.02em; color: var(--color-encre); }
+.dir-fiabilite__libelle { font-size: var(--text-sm); color: var(--color-text-2); }
+
+@media (max-width: 900px) {
+  .dir-sante, .dir-quadrants { grid-template-columns: 1fr; }
+  .dir-priorite dl div { grid-template-columns: 1fr; gap: 0; }
+  .dir-synthese { padding: var(--space-4); }
+}

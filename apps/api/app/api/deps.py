@@ -105,6 +105,17 @@ def _exiger_agence_si_agency_manager(current_user: Utilisateur) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MESSAGE_SANS_AGENCE)
 
 
+ROLES_SANS_DONNEES_CLIENTS = frozenset({UserRole.RH, UserRole.CHEF_UNITE, UserRole.DIRECTION})
+
+
+def get_acteur_clients(current_user: Utilisateur = Depends(get_current_active_user)) -> Utilisateur:
+    """Compte actif dont le rôle PRINCIPAL ouvre le domaine « clients » (Admin, CX Manager, Agency Manager). Les rôles RH, chef d'unité
+    et direction sont refusés d'emblée (403 avant toute recherche d'objet) : ils n'ont pas accès aux avis ni aux agences."""
+    if current_user.role in ROLES_SANS_DONNEES_CLIENTS:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accès refusé : ce compte n'a pas accès aux données clients.")
+    return current_user
+
+
 class RequireRole:
     """
     Dépendance RBAC — vérifie que l'utilisateur possède un des rôles autorisés.
@@ -117,7 +128,7 @@ class RequireRole:
         self,
         current_user: Utilisateur = Depends(get_current_active_user),
     ) -> Utilisateur:
-        if current_user.role not in self.roles:
+        if not (current_user.roles & set(self.roles)):   # rôle principal OU rôle cumulé
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Accès refusé. Rôle requis : {[r.value for r in self.roles]}",

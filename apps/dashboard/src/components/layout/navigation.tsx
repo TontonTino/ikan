@@ -27,8 +27,13 @@ import { LIBELLES } from '../../utils/vocabulaire';
  *  - ROUTE_ROLES       : qui peut ouvrir chaque route (garde <RoleRoute> dans App.tsx).
  * Règle : un lien n'est visible que si la route l'autorise pour ce rôle
  * (vérifié au chargement en dev, voir assertNavCoherence).
- * Les permissions restent purement par rôle : l'API n'expose pas de droits
- * individuels (GET /system/permissions = description des 3 rôles).
+ * Les permissions restent purement par rôle : l'API n'expose pas de droits individuels.
+ *
+ * Une seule application, chacun ne voit que son domaine :
+ *  - clients : CX Manager (toute l'organisation), responsable d'agence (son agence) ;
+ *  - équipes : RH (toute l'organisation), chef d'unité (ses unités) ;
+ *  - direction : le tableau du dirigeant et le croisement clients × équipes.
+ * Un compte peut CUMULER un rôle « clients » et le rôle de chef d'unité (role_secondaire) : le menu affiche les deux sections.
  */
 
 export interface NavItem {
@@ -46,10 +51,12 @@ export interface NavSection {
 
 const ALL: UserRole[] = ['admin', 'cx_manager', 'agency_manager'];
 const MANAGERS: UserRole[] = ['cx_manager', 'agency_manager'];
+const EQUIPES: UserRole[] = ['rh', 'chef_unite'];
 
 /** Rôles autorisés par motif de route (motifs react-router, sans query string). */
 export const ROUTE_ROLES: Record<string, UserRole[]> = {
-  '/parametres': MANAGERS,
+  // Profil et mot de passe : tous les comptes d'organisation.
+  '/parametres': [...MANAGERS, 'rh', 'chef_unite', 'direction'],
   '/statistiques': ALL,
   '/siege': ['cx_manager'],
   // Vue d'ensemble de SON agence : le CX Manager n'en a pas, il est renvoyé vers /siege (ROLE_HOME).
@@ -64,11 +71,14 @@ export const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/actions': MANAGERS,
   '/issues': MANAGERS,
   '/veille': ['cx_manager'],
-  // Mode Équipe (écoute anonyme des employés) : direction du siège, en attendant les rôles Responsable RH et Manager d'unité.
-  '/equipe': ['cx_manager'],
-  '/equipe/croisement': ['cx_manager'],
-  '/equipe/ecoute': ['cx_manager'],
-  '/equipe/equipes': ['cx_manager'],
+  // Mode Équipe (écoute anonyme des employés) : RH pour toute l'organisation, chef d'unité pour ses unités.
+  '/equipe': EQUIPES,
+  '/equipe/ecoute': EQUIPES,
+  '/equipe/equipes': EQUIPES,
+  '/equipe/chefs': ['rh'],
+  // Direction : le tableau du dirigeant et le croisement clients × équipes.
+  '/direction': ['direction'],
+  '/equipe/croisement': ['direction'],
   '/admin/dashboard': ['admin'],
   '/admin/statistiques': ['admin'],
   '/admin/organisations': ['admin'],
@@ -84,14 +94,23 @@ export const ROLE_HOME: Record<UserRole, string> = {
   admin: '/admin/dashboard',
   cx_manager: '/siege',
   agency_manager: '/agence',
+  rh: '/equipe',
+  chef_unite: '/equipe',
+  direction: '/direction',
 };
+
+/** Rôles d'un compte : principal + cumulé éventuel. */
+export function rolesDe(user: { role: UserRole; role_secondaire?: UserRole | null }): UserRole[] {
+  return user.role_secondaire && user.role_secondaire !== user.role ? [user.role, user.role_secondaire] : [user.role];
+}
 
 /**
  * Destination d'un rôle refusé sur une route (null = accès autorisé). Logique de <RoleRoute>,
  * isolée pour être testable sans rendu.
  */
-export function redirectionRole(role: UserRole, pattern: string): string | null {
-  return ROUTE_ROLES[pattern]?.includes(role) ? null : ROLE_HOME[role];
+export function redirectionRole(role: UserRole | UserRole[], pattern: string): string | null {
+  const roles = Array.isArray(role) ? role : [role];
+  return roles.some((r) => ROUTE_ROLES[pattern]?.includes(r)) ? null : ROLE_HOME[roles[0]];
 }
 
 export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
@@ -133,19 +152,45 @@ export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
       ],
     },
     {
-      title: 'ÉQUIPES',
-      items: [
-        { path: '/equipe', label: 'Écoute des équipes', icon: <UsersIcon size={18} /> },
-        { path: '/equipe/croisement', label: 'Équipes et clients', icon: <TrendingUpIcon size={18} /> },
-        { path: '/equipe/ecoute', label: 'Idées et actions', icon: <LightbulbIcon size={18} /> },
-        { path: '/equipe/equipes', label: 'Équipes et affiches', icon: <LayoutGridIcon size={18} /> },
-      ],
-    },
-    {
       title: 'RÉSEAU',
       items: [
         { path: '/veille', label: 'Réseaux sociaux', icon: <MegaphoneIcon size={18} /> },
         { path: '/admin/gestion-agences', label: 'Gestion des agences', icon: <StoreIcon size={18} /> },
+      ],
+    },
+  ],
+  rh: [
+    {
+      title: 'ÉQUIPES',
+      items: [
+        { path: '/equipe', label: 'Écoute des équipes', icon: <UsersIcon size={18} /> },
+        { path: '/equipe/ecoute', label: 'Idées et actions', icon: <LightbulbIcon size={18} /> },
+      ],
+    },
+    {
+      title: 'ORGANISER',
+      items: [
+        { path: '/equipe/equipes', label: 'Équipes et affiches', icon: <LayoutGridIcon size={18} /> },
+        { path: '/equipe/chefs', label: 'Chefs d’unité', icon: <ShieldCheckIcon size={18} /> },
+      ],
+    },
+  ],
+  chef_unite: [
+    {
+      title: 'MON ÉQUIPE',
+      items: [
+        { path: '/equipe', label: 'Écoute de mon équipe', icon: <UsersIcon size={18} /> },
+        { path: '/equipe/ecoute', label: 'Plan d’action', icon: <TargetIcon size={18} /> },
+        { path: '/equipe/equipes', label: 'Affiches QR', icon: <LayoutGridIcon size={18} /> },
+      ],
+    },
+  ],
+  direction: [
+    {
+      title: 'DIRECTION',
+      items: [
+        { path: '/direction', label: 'Tableau de direction', icon: <LayoutGridIcon size={18} /> },
+        { path: '/equipe/croisement', label: 'Clients et équipes', icon: <TrendingUpIcon size={18} /> },
       ],
     },
   ],
@@ -175,6 +220,15 @@ export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
     },
   ],
 };
+
+/** Menu d'un compte : les sections de son rôle principal, puis celles de son rôle cumulé (sans doublon de lien). */
+export function sectionsPour(user: { role: UserRole; role_secondaire?: UserRole | null }): NavSection[] {
+  const vus = new Set<string>();
+  return rolesDe(user).flatMap((role) => ROLE_NAV_SECTIONS[role] ?? []).map((section) => ({
+    ...section,
+    items: section.items.filter((item) => (vus.has(item.path) ? false : (vus.add(item.path), true))),
+  })).filter((section) => section.items.length > 0);
+}
 
 /** Signale en dev tout lien de menu pointant vers une route que le rôle ne peut pas ouvrir. */
 export function assertNavCoherence() {

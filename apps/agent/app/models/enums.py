@@ -12,6 +12,10 @@ class UserRole(str, enum.Enum):
     ADMIN = "admin"
     CX_MANAGER = "cx_manager"
     AGENCY_MANAGER = "agency_manager"
+    # Mode Équipe et direction (une seule application, chacun ne voit que son domaine) :
+    RH = "rh"                    # Équipes : toute l'organisation
+    CHEF_UNITE = "chef_unite"    # Équipes : ses unités seulement, sans les commentaires bruts
+    DIRECTION = "direction"      # Croisement clients × équipes, tableau de direction, synthèses
 
 
 class SentimentType(str, enum.Enum):
