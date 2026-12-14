@@ -4,6 +4,7 @@ import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
+import Drawer from '../../components/ui/Drawer';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
@@ -50,6 +51,7 @@ export default function EquipeChefsPage() {
   const [choisies, setChoisies] = useState<string[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [edition, setEdition] = useState<{ id: string; unites: string[] } | null>(null);
+  const [nomination, setNomination] = useState(false);
 
   const recharger = () => { chefs.recharger(); candidats.recharger(); };
 
@@ -67,6 +69,7 @@ export default function EquipeChefsPage() {
       setCompte({ prenom: '', nom: '', email: '', password: '' });
       setCandidat('');
       setChoisies([]);
+      setNomination(false);
       recharger();
     } catch (err) {
       toast.error(userFacingError(err, 'Le chef d’unité n’a pas pu être nommé.'));
@@ -105,23 +108,27 @@ export default function EquipeChefsPage() {
   if (chefs.erreur) return <Alert tone="critical" title="Les chefs d'unité n'ont pas pu être chargés." action={<Button variant="secondary" onClick={recharger}>Réessayer</Button>} />;
   if (!chefs.donnees) return <Skeleton variant="rect" width="100%" height={420} />;
   const listeCandidats = candidats.donnees ?? [];
+  const editeChef = edition ? chefs.donnees.find((c) => c.id === edition.id) : undefined;
 
   return (
     <div className="eq-page">
       <PageTitle title="Chefs d’unité"
                  description="Chaque chef voit le moral et les thèmes de ses équipes, à partir de 5 réponses, et propose des actions. Les idées et les commentaires restent lus par les ressources humaines." />
 
-      <Card title="Nommer un chef d’unité">
-        <div className="eq-onglets" role="group" aria-label="Façon de nommer">
+      <Drawer open={nomination} onClose={() => setNomination(false)} title="Nommer un chef d’unité"
+              subtitle="Il verra le moral et les thèmes de ses seules équipes, à partir de 5 réponses."
+              footer={<><Button variant="secondary" onClick={() => setNomination(false)}>Annuler</Button>
+                <Button type="submit" form="eq-form-chef" disabled={envoi}>Nommer</Button></>}>
+        <div className="eq-onglets eq-onglets--plein" role="group" aria-label="Façon de nommer">
           <button type="button" aria-pressed={mode === 'cumul'} onClick={() => setMode('cumul')}>Un responsable d’agence</button>
           <button type="button" aria-pressed={mode === 'compte'} onClick={() => setMode('compte')}>Un nouveau compte</button>
         </div>
-        <p className="eq-aide">
+        <p className="eq-aide eq-aide--intro">
           {mode === 'cumul'
             ? "Le responsable garde son agence et ajoute « Mon équipe » à son menu : un seul compte pour les deux."
             : "Pour un chef qui n'a pas de compte (chef de plateau, responsable de service au siège). Il ne verra aucune donnée client."}
         </p>
-        <form className="eq-formulaire" onSubmit={nommer}>
+        <form id="eq-form-chef" className="eq-formulaire eq-formulaire--panneau" onSubmit={nommer}>
           {mode === 'cumul' ? (
             <label className="eq-champ eq-champ--large">Responsable d’agence
               <select required value={candidat} onChange={(e) => setCandidat(e.target.value)}>
@@ -131,28 +138,34 @@ export default function EquipeChefsPage() {
             </label>
           ) : (
             <>
-              <label className="eq-champ">Prénom
+              <label className="eq-champ eq-champ--large">Prénom
                 <input required maxLength={150} autoComplete="off" value={compte.prenom} onChange={(e) => setCompte({ ...compte, prenom: e.target.value })} />
               </label>
-              <label className="eq-champ">Nom
+              <label className="eq-champ eq-champ--large">Nom
                 <input required maxLength={150} autoComplete="off" value={compte.nom} onChange={(e) => setCompte({ ...compte, nom: e.target.value })} />
               </label>
-              <label className="eq-champ">Adresse e-mail
+              <label className="eq-champ eq-champ--large">Adresse e-mail
                 <input required type="email" autoComplete="off" value={compte.email} onChange={(e) => setCompte({ ...compte, email: e.target.value })} />
               </label>
-              <label className="eq-champ">Mot de passe provisoire
+              <label className="eq-champ eq-champ--large">Mot de passe provisoire
                 <input required type="password" autoComplete="new-password" value={compte.password} onChange={(e) => setCompte({ ...compte, password: e.target.value })} />
               </label>
             </>
           )}
           <ChoixUnites unites={principales} choisies={choisies} onChange={setChoisies} />
-          <div className="eq-formulaire__actions"><Button type="submit" disabled={envoi}>Nommer</Button></div>
         </form>
-      </Card>
+      </Drawer>
 
-      <Card title={`Chefs d’unité (${chefs.donnees.length})`}>
+      <Drawer open={edition !== null} onClose={() => setEdition(null)} title="Changer ses équipes"
+              subtitle={editeChef ? `${editeChef.prenom} ${editeChef.nom}` : undefined}
+              footer={<><Button variant="secondary" onClick={() => setEdition(null)}>Annuler</Button><Button onClick={enregistrer}>Enregistrer</Button></>}>
+        {edition && <ChoixUnites unites={principales} choisies={edition.unites} onChange={(ids) => setEdition({ id: edition.id, unites: ids })} />}
+      </Drawer>
+
+      <Card title={`Chefs d’unité (${chefs.donnees.length})`} actions={<Button size="sm" onClick={() => setNomination(true)}>Nommer un chef</Button>}>
         {chefs.donnees.length === 0 ? (
-          <EmptyState compact title="Aucun chef d'unité pour l'instant" message="Nommez-en un ci-dessus : il verra les résultats de ses seules équipes." />
+          <EmptyState compact title="Aucun chef d'unité pour l'instant" message="Nommez-en un : il verra les résultats de ses seules équipes."
+                      action={{ label: 'Nommer un chef', onClick: () => setNomination(true) }} />
         ) : (
           <div className="eq-chefs">
             {chefs.donnees.map((c) => (
@@ -164,23 +177,13 @@ export default function EquipeChefsPage() {
                   </div>
                   <Badge size="sm" label={c.cumul ? 'Agence + équipe' : 'Équipe seule'} variant={c.cumul ? 'brand' : 'neutral'} />
                 </header>
-                {edition?.id === c.id ? (
-                  <>
-                    <ChoixUnites unites={principales} choisies={edition.unites} onChange={(ids) => setEdition({ id: c.id, unites: ids })} />
-                    <div className="eq-chef__actions">
-                      <Button size="sm" variant="secondary" onClick={() => setEdition(null)}>Annuler</Button>
-                      <Button size="sm" onClick={enregistrer}>Enregistrer</Button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="eq-chef__unites">{c.unites.map((u) => u.nom).join(' · ') || 'Aucune équipe'}</p>
-                    <div className="eq-chef__actions">
-                      <Button size="sm" variant="ghost" onClick={() => setEdition({ id: c.id, unites: c.unites.map((u) => u.id) })}>Changer ses équipes</Button>
-                      <Button size="sm" variant="ghost" onClick={() => retirer(c)}>Retirer le rôle</Button>
-                    </div>
-                  </>
-                )}
+                <div className="eq-chef__ligne">
+                <p className="eq-chef__unites">{c.unites.map((u) => u.nom).join(' · ') || 'Aucune équipe'}</p>
+                <div className="eq-chef__actions">
+                  <Button size="sm" variant="ghost" onClick={() => setEdition({ id: c.id, unites: c.unites.map((u) => u.id) })}>Changer ses équipes</Button>
+                  <Button size="sm" variant="ghost" onClick={() => retirer(c)}>Retirer le rôle</Button>
+                </div>
+                </div>
               </article>
             ))}
           </div>
