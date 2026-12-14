@@ -21,6 +21,8 @@ import { demandeEnRetard } from '../../utils/fileATraiter';
 import SkeletonBlock from '../../components/ui/SkeletonBlock';
 import SectionHeading from '../../components/ui/SectionHeading';
 import PageTitle from '../../components/ui/PageTitle';
+import TabsNavigation from '../../components/ui/TabsNavigation';
+import Card from '../../components/ui/Card';
 import { PhoneIcon, MailIcon, CheckCircleIcon, AlertTriangleIcon } from '../../components/common/Icons';
 import { useMiseAJourAuto } from '../../hooks/useMiseAJourAuto';
 
@@ -144,51 +146,12 @@ export default function DemandesRappelPage({ agenceId }: { agenceId?: string } =
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-        <div
-          style={{
-            display: 'inline-flex',
-            padding: '4px',
-            background: 'var(--color-bg)',
-            border: '1px solid var(--color-trait)',
-            borderRadius: '12px',
-            width: 'fit-content',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setToggle('attente')}
-            style={{
-              padding: '7px 16px',
-              borderRadius: '9px',
-              border: 'none',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 'var(--weight-semibold)',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              background: toggle === 'attente' ? 'var(--color-surface)' : 'transparent',
-              color: toggle === 'attente' ? 'var(--color-encre)' : 'var(--color-text-2)',
-            }}
-          >
-            En attente
-          </button>
-          <button
-            type="button"
-            onClick={() => setToggle('traitees')}
-            style={{
-              padding: '7px 16px',
-              borderRadius: '9px',
-              border: 'none',
-              fontSize: 'var(--text-sm)',
-              fontWeight: 'var(--weight-semibold)',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              background: toggle === 'traitees' ? 'var(--color-surface)' : 'transparent',
-              color: toggle === 'traitees' ? 'var(--color-encre)' : 'var(--color-text-2)',
-            }}
-          >
-            Traitées
-          </button>
-        </div>
+        <TabsNavigation
+          tabs={[{ id: 'attente', label: 'En attente' }, { id: 'traitees', label: 'Traitées' }]}
+          activeTab={toggle}
+          onChange={(id) => setToggle(id as typeof toggle)}
+          style={{ marginBottom: 0 }}
+        />
         {isCXManager && !agenceId && (
           <AgenceFilterSelect agences={agencesList} selectedId={selectedAgenceId} onChange={setSelectedAgenceId} />
         )}
@@ -206,19 +169,21 @@ export default function DemandesRappelPage({ agenceId }: { agenceId?: string } =
         </div>
       ) : demandes.length === 0 ? (
         toggle === 'attente' ? (
-          <div className="saas-card saas-card--success">
+          <Card padding="none">
             <EmptyState
               illustration="no-alert"
               title="Aucune demande en attente"
               message="Toutes les demandes de rappel ont été traitées."
             />
-          </div>
+          </Card>
         ) : (
-          <EmptyState
-            illustration="no-data"
-            title="Aucune demande traitée"
-            message="Les demandes marquées comme traitées apparaîtront ici."
-          />
+          <Card padding="none">
+            <EmptyState
+              illustration="no-data"
+              title="Aucune demande traitée"
+              message="Les demandes marquées comme traitées apparaîtront ici."
+            />
+          </Card>
         )
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>

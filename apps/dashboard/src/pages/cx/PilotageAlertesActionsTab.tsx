@@ -145,10 +145,13 @@ export default function PilotageAlertesActionsTab(props: Props) {
         </p>
       )}
 
-      <div className="alerte-toolbar">
-        {!isAgencyManager && <AgenceFilterSelect agences={agences} selectedId={selectedAgenceId} onChange={onSelectAgence} label="Filtrer les alertes par agence" />}
-        <IconButton label="Actualiser les alertes" icon={<RefreshIcon size={16} />} onClick={onRefresh} />
-      </div>
+      {/* Responsable d'agence : pas de barre d'outils (une seule agence, mise à jour automatique) ; un bouton isolé n'aurait pas de contexte. */}
+      {!isAgencyManager && (
+        <div className="alerte-toolbar">
+          <AgenceFilterSelect agences={agences} selectedId={selectedAgenceId} onChange={onSelectAgence} label="Filtrer les alertes par agence" />
+          <IconButton label="Actualiser les alertes" icon={<RefreshIcon size={16} />} onClick={onRefresh} />
+        </div>
+      )}
 
       {/* Renvoi vers LA file d'avis (même compteur que l'onglet « À traiter » et que la cloche). */}
       <p className="alerte-renvoi-file">

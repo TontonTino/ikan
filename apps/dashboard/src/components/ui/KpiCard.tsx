@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowDownRightIcon, ArrowUpRightIcon } from '../common/Icons';
 import Skeleton from './Skeleton';
 import Tooltip from './Tooltip';
+import { evolutionNulle, formaterEvolution } from '../../utils/formatNombre';
 
 export type KpiTone = 'positive' | 'critical' | 'warning' | 'neutral';
 
@@ -74,6 +75,7 @@ function resolveTone(tone?: KpiTone, badgeColor?: KpiCardProps['badgeColor'], tr
 function resolveDirection(trend: NonNullable<KpiCardProps['trend']>): 'up' | 'down' | 'flat' {
   if (trend.direction) return trend.direction;
   const v = trend.value.trim();
+  if (evolutionNulle(v) || v === 'stable') return 'flat';
   if (v.startsWith('-') || v.startsWith('−')) return 'down';
   if (v.startsWith('+')) return 'up';
   if (/^0([.,]0+)?(\s|%|$)/.test(v)) return 'flat';
@@ -101,7 +103,7 @@ export default function KpiCard({
 }: KpiCardProps) {
   const resolvedTone = resolveTone(tone, badgeColor, trend?.isPositive);
   const direction = trend ? resolveDirection(trend) : 'flat';
-  const deltaClass = !trend ? '' : trend.isPositive === false ? 'down' : direction === 'flat' ? 'flat' : 'up';
+  const deltaClass = !trend ? '' : direction === 'flat' ? 'flat' : trend.isPositive === false ? 'down' : 'up';
   // Pas de période de comparaison affichée sans delta : elle suggérerait une comparaison inexistante.
   const period = trend ? trend.period || subtitle || 'vs période précédente' : subtitle;
   const iconSize = compact ? 14 : 20;
@@ -173,9 +175,9 @@ export default function KpiCard({
         {trend && (
           <span className={`ui-kpi__delta ui-kpi__delta--${deltaClass}`}>
             {direction !== 'flat' && <DirIcon size={compact ? 10 : 12} aria-hidden="true" />}
-            <span>{trend.value}</span>
+            <span>{formaterEvolution(trend.value)}</span>
             <span className="ui-sr-only">
-              {trend.isPositive === false ? ', évolution défavorable' : direction === 'flat' ? ', stable' : ', évolution favorable'}
+              {direction === 'flat' ? ', stable' : trend.isPositive === false ? ', évolution défavorable' : ', évolution favorable'}
             </span>
           </span>
         )}

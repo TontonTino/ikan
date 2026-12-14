@@ -26,6 +26,13 @@ import {
 import { userFacingError } from '../../utils/userFacingError';
 import { formaterValeurApi } from '../../utils/formatNombre';
 
+/** « Agence Orange Ouaga 2000 » : le mot « Agence » n'est ajouté que s'il manque. */
+function nomAgence(nom?: string | null): string {
+  const n = (nom ?? '').trim();
+  if (!n) return 'Votre agence';
+  return /^agence\b/i.test(n) ? n : `Agence ${n}`;
+}
+
 export default function StatsAgencyView() {
   const [activeTab, setActiveTab] = useState<'satisfaction' | 'sentiments_themes' | 'alertes'>('satisfaction');
   const [jours, setJours] = useState<number>(30);
@@ -77,19 +84,11 @@ export default function StatsAgencyView() {
   ];
 
   return (
-    <div
-      style={{
-        padding: '0 36px 48px',
-        width: '100%',
-        maxWidth: '100%',
-        minWidth: 0,
-        boxSizing: 'border-box',
-      }}
-    >
+    <div className="stats-page">
       {/* Header */}
       <PageHeader
         title="Statistiques"
-        subtitle={`Agence ${data?.agence_nom || ''} (${data?.periode_label || '30 derniers jours'})`}
+        subtitle={`${nomAgence(data?.agence_nom)} · ${data?.periode_label || '30 derniers jours'}`}
         onRefresh={fetchData}
         onExport={handleExport}
       >
@@ -105,7 +104,6 @@ export default function StatsAgencyView() {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
             gap: '16px',
-            marginBottom: '20px',
           }}
         >
           <KpiCard
@@ -125,7 +123,6 @@ export default function StatsAgencyView() {
             sparklineType={kpis.satisfaction?.is_positive ? 'up' : 'down'}
             badgeColor={kpis.satisfaction?.status === 'no_data' ? 'neutral' : kpis.satisfaction?.is_positive ? 'green' : 'red'}
             compact={true}
-            highlight
           />
 
           <KpiCard
@@ -172,6 +169,7 @@ export default function StatsAgencyView() {
         tabs={tabsConfig}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as any)}
+        style={{ marginBottom: 0 }}
       />
 
       {/* États */}
