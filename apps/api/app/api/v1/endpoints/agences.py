@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.services.plan_service import QUOTA_AGENCES, exiger_place_dans_le_forfait
-from app.api.deps import get_current_active_user, get_cx_manager, get_cx_or_agency_manager, get_db
+from app.api.deps import get_current_active_user, get_cx_manager, get_cx_or_agency_manager, get_db, get_acteur_clients
 from app.models.utilisateur import Utilisateur
 from app.models.agence import Agence
 from app.models.qr_code import QRCode
@@ -153,7 +153,7 @@ def _enrich_agence_qr(agence: Agence, db: Session) -> AgenceResponse:
 @router.get("/", response_model=List[AgenceResponse])
 def list_agences(
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """
     Liste les agences selon le rôle :
@@ -176,7 +176,7 @@ def list_agences(
 @router.get("/contexte", response_model=List[AgenceContexteItem])
 def list_agences_contexte(
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """Liste légère et sans effet de bord pour changer d'agence dans le réseau CX."""
     if current_user.role != UserRole.CX_MANAGER or not current_user.organisation_id:
@@ -242,7 +242,7 @@ def create_agence(
 def get_agence(
     agence_id: UUID,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     agence = db.query(Agence).filter(Agence.id == agence_id).first()
     if not agence:
@@ -371,7 +371,7 @@ def delete_agence(
 def list_categories(
     agence_id: UUID,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """
     Liste les catégories d'une agence.
@@ -407,7 +407,7 @@ def create_categorie(
     agence_id: UUID,
     data: CategorieCreate,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """
     Crée une catégorie pour une agence.
@@ -441,7 +441,7 @@ def update_categorie(
     categorie_id: UUID,
     data: CategorieUpdate,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """
     Modifie ou désactive une catégorie.
@@ -477,7 +477,7 @@ def delete_categorie(
     agence_id: UUID,
     categorie_id: UUID,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """
     Désactive une catégorie (soft delete).
@@ -510,7 +510,7 @@ def get_activite_agence(
     agence_id: UUID,
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_acteur_clients),
 ):
     """
     Fil d'activité chronologique d'une agence : transitions de feedback

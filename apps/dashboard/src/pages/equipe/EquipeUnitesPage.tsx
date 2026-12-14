@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { agencesApi, equipeApi } from '../../services/api';
+import { equipeApi } from '../../services/api';
+import { useAuthStore } from '../../stores/authStore';
+import { rolesDe } from '../../components/layout/navigation';
 import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
 import Alert from '../../components/ui/Alert';
@@ -98,7 +100,10 @@ function FormulaireEquipe({ initial, parents, agences, enModification, onValider
 export default function EquipeUnitesPage() {
   const toast = useToast();
   const { donnees, erreur, recharger } = useChargement(() => equipeApi.unites());
-  const agences = useChargement(() => agencesApi.listContext());
+  const user = useAuthStore((s) => s.user);
+  const estRh = user ? rolesDe(user).includes('rh') : false;
+  // Agences à rattacher (croisement avec les avis clients) : liste minimale réservée au RH.
+  const agences = useChargement<{ id: string; nom: string; ville: string | null }[]>(() => (estRh ? equipeApi.agences() : Promise.resolve({ data: [] })));
   const [enCours, setEnCours] = useState<string | null>(null);
   const [cle, setCle] = useState(0); // remet le formulaire de création à zéro après un succès
 
@@ -154,13 +159,15 @@ export default function EquipeUnitesPage() {
 
   return (
     <div className="eq-page">
-      <PageTitle title="Équipes et affiches"
-                 description="Créez vos équipes d'écoute, puis affichez leur QR dans l'espace du personnel ou postez leur lien dans le groupe WhatsApp de l'équipe." />
+      <PageTitle title={estRh ? 'Équipes et affiches' : 'Affiches QR'}
+                 description={estRh
+                   ? "Créez vos équipes d'écoute, puis affichez leur QR dans l'espace du personnel ou postez leur lien dans le groupe WhatsApp de l'équipe."
+                   : "Affichez le QR de votre équipe dans l'espace du personnel, ou postez son lien dans votre groupe WhatsApp. Les réponses restent anonymes."} />
       <datalist id="eq-groupes">{groupes.map((g) => <option key={g} value={g} />)}</datalist>
 
-      <Card title="Nouvelle équipe" subtitle="Une équipe = un QR. Gardez des équipes d'au moins 5 personnes : en dessous, leurs résultats ne s'affichent jamais seuls.">
+      {estRh && <Card title="Nouvelle équipe" subtitle="Une équipe = un QR. Gardez des équipes d'au moins 5 personnes : en dessous, leurs résultats ne s'affichent jamais seuls.">
         <FormulaireEquipe key={cle} initial={VIDE} parents={parents} agences={listeAgences} enModification={false} onValider={creer} />
-      </Card>
+      </Card>}
 
       <Card title={`Vos équipes (${donnees.length})`} subtitle="Imprimez l'affiche ou copiez le lien. Un lien diffusé hors de l'entreprise se remplace en un clic.">
         {donnees.length === 0 ? (
@@ -184,8 +191,8 @@ export default function EquipeUnitesPage() {
                     <a className="eq-affiche__lien" href={u.lien} target="_blank" rel="noreferrer" title={u.lien}>{u.lien.replace(/^https?:\/\//, '')}</a>
                     <div className="eq-affiche__actions">
                       <Button size="sm" variant="secondary" block onClick={() => copier(u.lien)}>Copier le lien</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEnCours(u.id)}>Modifier</Button>
-                      <Button size="sm" variant="ghost" onClick={() => renouveler(u)}>Nouveau lien</Button>
+                      {estRh && <Button size="sm" variant="ghost" onClick={() => setEnCours(u.id)}>Modifier</Button>}
+                      {estRh && <Button size="sm" variant="ghost" onClick={() => renouveler(u)}>Nouveau lien</Button>}
                     </div>
                   </>
                 )}

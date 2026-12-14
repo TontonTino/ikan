@@ -11,7 +11,9 @@ import type { NavSection } from './navigation';
 
 export const SIDEBAR_ID = 'dashboard-sidebar';
 
-const ROLE_LABEL: Record<User['role'], string> = { admin: 'ADMINISTRATION', cx_manager: 'CX MANAGER', agency_manager: 'AGENCE' };
+const ROLE_LABEL: Record<User['role'], string> = {
+  admin: 'ADMINISTRATION', cx_manager: 'CX MANAGER', agency_manager: 'AGENCE', rh: 'RH', chef_unite: 'ÉQUIPE', direction: 'DG',   // courts : le badge tient à côté du logo
+};
 
 export interface SidebarProps {
   user: User | null;

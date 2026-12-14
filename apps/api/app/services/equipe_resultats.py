@@ -116,7 +116,10 @@ class _Donnees:
         return racines, sous
 
 
-def vue_ensemble(db: Session, organisation_id: UUID, reference: date | None = None) -> dict:
+def vue_ensemble(db: Session, organisation_id: UUID, reference: date | None = None, perimetre: set | None = None) -> dict:
+    """Vue d'ensemble de l'organisation ; avec `perimetre` (identifiants d'unités racines d'un chef d'unité), la même vue réduite à
+    ces unités. La visibilité (seuil, anti-soustraction) est TOUJOURS calculée sur l'organisation entière, puis filtrée : réduire le
+    périmètre ne rend jamais visible ce que l'organisation masque."""
     d = _Donnees(db, organisation_id, reference)
     mois_courant, mois_precedent = d.mois[-1], d.mois[-2]
     visibilites = {m: d.visibilite(m) for m in d.mois}
@@ -191,8 +194,9 @@ def vue_ensemble(db: Session, organisation_id: UUID, reference: date | None = No
         elif s[-1] < 3.0:
             alertes.append({"type": "bas", "unite_id": e["id"], "unite": e["nom"], "valeurs": s[-3:]})
 
-    return {
+    vue = {
         "seuil": SEUIL_ANONYMAT,
+        "perimetre": "organisation",
         "mois": [{"cle": m, "libelle": libelle_mois(m)} for m in d.mois],
         "mois_courant": libelle_mois(mois_courant),
         "effectif_total": effectif_total,
@@ -206,6 +210,55 @@ def vue_ensemble(db: Session, organisation_id: UUID, reference: date | None = No
         "themes": themes,
         "alertes": alertes,
         "mois_precedent": libelle_mois(mois_precedent),
+    }
+    if perimetre is None:
+        return vue
+    return _reduire_au_perimetre(d, vue, visibilites, {str(i) for i in perimetre})
+
+
+def _reduire_au_perimetre(d: _Donnees, vue: dict, visibilites: dict, ids: set) -> dict:
+    """Vue d'un chef d'unité : ses unités, et des indicateurs calculés sur ses seules unités VISIBLES, au même seuil."""
+    unites = [u for u in d.racines if str(u.id) in ids]
+    mois_courant = d.mois[-1]
+
+    def reponses_visibles(m):
+        return [r for u in unites if u.id in visibilites[m][0] for r in d.reponses(u, m)]
+
+    du_mois = reponses_visibles(mois_courant)
+    effectif = sum(u.effectif for u in unites)
+    serie = []
+    for m in d.mois:
+        rep = reponses_visibles(m)
+        serie.append(_arrondi(_moral(rep)) if len(rep) >= SEUIL_ANONYMAT else None)
+    visible = len(du_mois) >= SEUIL_ANONYMAT
+    notes = [r.enps for m in d.mois[-3:] for r in reponses_visibles(m) if r.enps is not None]
+    enps = None
+    if len(notes) >= SEUIL_ANONYMAT:
+        enps = round(100 * (sum(n >= 9 for n in notes) - sum(n <= 6 for n in notes)) / len(notes))
+    par_metier = defaultdict(list)
+    for r in du_mois:
+        par_metier[r.metier].append(r)
+    themes = []
+    for metier, rep in par_metier.items():
+        if len(rep) < SEUIL_ANONYMAT:
+            continue
+        questions = QUESTIONS_COMMUNES + QUESTIONS_METIER.get(metier, [])
+        scores = [{"theme": q["theme"], "score": _arrondi(mean(getattr(r, q["cle"]) for r in rep))} for q in questions]
+        themes.append({"metier": metier, "reponses": len(rep), "scores": sorted(scores, key=lambda s: s["score"])})
+    return {
+        **vue,
+        "perimetre": "unites",
+        "effectif_total": effectif,
+        "reponses": len(du_mois) if visible else None,
+        "participation": round(100 * len(du_mois) / effectif) if visible and effectif else None,
+        "moral": _arrondi(_moral(du_mois)) if visible else None,
+        "moral_mois_precedent": serie[-2],
+        "serie": serie,
+        "serie_organisation": vue["serie"],      # repère : la moyenne de l'organisation, déjà agrégée au seuil
+        "enps": enps,
+        "unites": [e for e in vue["unites"] if e["id"] in ids],
+        "themes": themes,
+        "alertes": [a for a in vue["alertes"] if a["unite_id"] in ids],
     }
 
 

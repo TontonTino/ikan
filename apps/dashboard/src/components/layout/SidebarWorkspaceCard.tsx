@@ -64,9 +64,15 @@ export default function SidebarWorkspaceCard({ user, collapsed = false }: Sideba
     ? 'Administration'
     : estAgence
       ? (user.agence_nom ? nomAgence(user.agence_nom) : 'Mon agence')
-      : selection
-        ? (agenceCourante?.nom ?? 'Agence')
-        : 'Toutes les agences';
+      : user.role === 'rh'
+        ? 'Ressources humaines'
+        : user.role === 'chef_unite'
+          ? 'Mon équipe'
+          : user.role === 'direction'
+            ? 'Direction'
+            : selection
+              ? (agenceCourante?.nom ?? 'Agence')
+              : 'Toutes les agences';
   // Responsable expérience client sur tout le réseau : le nom de l'organisation suffit, la ligne de contexte n'est pas affichée
   // (elle reste dans le nom accessible). Elle réapparaît dès qu'une agence précise est consultée.
   const contexteVisible = estCx && !selection ? null : contexte;

@@ -336,3 +336,27 @@ def test_qr_public_ne_resout_plus_par_nom_ni_ville(ctx):
 
 def test_qr_public_refuse_une_agence_inactive(ctx):
     assert ctx.client.get(f"/qr-codes/{ctx.b_inactive}/validate").status_code == 404
+
+
+# ── Rôles RH et Direction : ouverts par l'administrateur, sans agence ni accès aux données clients ──────────
+
+def test_admin_ouvre_des_comptes_rh_et_direction_sans_agence(ctx):
+    base = {"nom": "Tête", "prenom": "Compte", "password": "Motdepasse-123", "organisation_id": str(ctx.org_a)}
+    for role in ("rh", "direction"):
+        r = ctx.client.post("/utilisateurs/", headers=ctx.H(ctx.admin),
+                            json={**base, "role": role, "email": f"{uuid4().hex[:8]}@t.io", "agence_id": str(ctx.a1)})
+        assert r.status_code == 201, r.text
+        assert r.json()["role"] == role and r.json()["agence_id"] is None          # aucune agence, même si elle est fournie
+        compte = r.json()["id"]
+        assert ctx.client.get(f"/utilisateurs/{compte}", headers=ctx.H(ctx.admin)).status_code == 200
+        # Ce compte ne lit aucune donnée client.
+        from app.core.security import create_access_token
+        jeton = {"Authorization": f"Bearer {create_access_token(compte)}"}
+        assert ctx.client.get("/feedbacks/", headers=jeton).status_code == 403
+        assert ctx.client.get(f"/agences/{ctx.a1}", headers=jeton).status_code == 403
+    # Un CX Manager ne peut pas en créer, ni un chef d'unité (c'est le RH, dans le mode Équipe).
+    for role in ("rh", "direction", "chef_unite"):
+        r = ctx.client.post("/utilisateurs/", headers=ctx.H(ctx.cx_a), json={**base, "role": role, "email": f"{uuid4().hex[:8]}@t.io"})
+        assert r.status_code == 403
+    r = ctx.client.post("/utilisateurs/", headers=ctx.H(ctx.admin), json={**base, "role": "chef_unite", "email": f"{uuid4().hex[:8]}@t.io"})
+    assert r.status_code == 403

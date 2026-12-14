@@ -19,6 +19,8 @@ const EquipeVueEnsemblePage = lazy(() => import('./pages/equipe/EquipeVueEnsembl
 const EquipeCroisementPage = lazy(() => import('./pages/equipe/EquipeCroisementPage'));
 const EquipeEcoutePage = lazy(() => import('./pages/equipe/EquipeEcoutePage'));
 const EquipeUnitesPage = lazy(() => import('./pages/equipe/EquipeUnitesPage'));
+const EquipeChefsPage = lazy(() => import('./pages/equipe/EquipeChefsPage'));
+const DirectionPage = lazy(() => import('./pages/direction/DirectionPage'));
 const AdminOrgsPage = lazy(() => import('./pages/admin/AdminOrgsPage'));
 const GestionAgencesPage = lazy(() => import('./pages/admin/GestionAgencesPage'));
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
@@ -58,9 +60,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function IndexRedirect() {
   const user = useAuthStore((s) => s.user);
-  if (user?.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
-  if (user?.role === 'agency_manager') return <Navigate to="/agence" replace />;
-  return <Navigate to="/siege" replace />;
+  return <Navigate to={user ? ROLE_HOME[user.role] : '/login'} replace />;   // accueil du rôle principal (navigation.tsx)
 }
 
 // Ancienne page fusionnée /pilotage (4 onglets) : chaque fonction a désormais sa
@@ -137,6 +137,8 @@ export default function App() {
         <Route path="equipe/croisement" element={<RoleRoute pattern="/equipe/croisement"><EquipeCroisementPage /></RoleRoute>} />
         <Route path="equipe/ecoute" element={<RoleRoute pattern="/equipe/ecoute"><EquipeEcoutePage /></RoleRoute>} />
         <Route path="equipe/equipes" element={<RoleRoute pattern="/equipe/equipes"><EquipeUnitesPage /></RoleRoute>} />
+        <Route path="equipe/chefs" element={<RoleRoute pattern="/equipe/chefs"><EquipeChefsPage /></RoleRoute>} />
+        <Route path="direction" element={<RoleRoute pattern="/direction"><DirectionPage /></RoleRoute>} />
 
         {/* Admin */}
         <Route path="admin/dashboard" element={<RoleRoute pattern="/admin/dashboard"><AdminDashboardPage /></RoleRoute>} />

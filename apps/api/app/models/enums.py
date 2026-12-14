@@ -9,6 +9,16 @@ class UserRole(str, enum.Enum):
     ADMIN = "admin"
     CX_MANAGER = "cx_manager"
     AGENCY_MANAGER = "agency_manager"
+    # Mode Équipe et direction (une seule application, chacun ne voit que son domaine) :
+    RH = "rh"                    # Équipes : toute l'organisation
+    CHEF_UNITE = "chef_unite"    # Équipes : ses unités seulement, sans les commentaires bruts
+    DIRECTION = "direction"      # Croisement clients × équipes, tableau de direction, synthèses
+
+
+# Cumul autorisé (un compte, deux sections de menu) : un rôle « clients » principal + un rôle « équipes » secondaire.
+# Ex. le responsable d'une boutique : Agency Manager (avis de sa boutique) et chef d'unité (son équipe).
+ROLES_PRINCIPAUX_CUMULABLES = frozenset({UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER})
+ROLES_SECONDAIRES = frozenset({UserRole.CHEF_UNITE})
 
 
 class SentimentType(str, enum.Enum):

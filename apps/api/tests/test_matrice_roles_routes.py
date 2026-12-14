@@ -36,7 +36,7 @@ from app.models.agence import Agence
 from app.models.analyse_ia import AnalyseIA
 from app.models.categorie import Categorie
 from app.models.demande_contact import DemandeContact
-from app.models.equipe import EquipeAction, EquipeUnite
+from app.models.equipe import EquipeAction, EquipeUnite, equipe_unite_chefs
 from app.models.enums import CriticiteType, PriorityLevel, SentimentType, UserRole
 from app.models.feedback import Feedback
 from app.models.issue import Issue
@@ -53,7 +53,11 @@ def uid(nom: str) -> uuid.UUID:
 
 P = "PUBLIC"
 AM, CX, AD = "am", "cx", "admin"
-TOUS = frozenset({AM, CX, AD})
+RH, CH, DG = "rh", "chef", "dg"           # mode Équipe et direction (une seule application, chacun son domaine)
+TOUS = frozenset({AM, CX, AD, RH, CH, DG})
+RH_ = frozenset({RH})
+RHCH = frozenset({RH, CH})
+DG_ = frozenset({DG})
 CA = frozenset({CX, AM})
 CX_ = frozenset({CX})
 AM_ = frozenset({AM})
@@ -76,7 +80,7 @@ MATRICE: dict[tuple[str, str], object] = {
     ("GET", f"{V1}/organisations/{{org_id}}"): AD_, ("PATCH", f"{V1}/organisations/{{org_id}}"): AD_,
     ("PATCH", f"{V1}/organisations/{{org_id}}/plan"): AD_,
     # --- Agences et catégories ---
-    ("GET", f"{V1}/agences/"): TOUS, ("GET", f"{V1}/agences/contexte"): CX_, ("POST", f"{V1}/agences/"): CX_,
+    ("GET", f"{V1}/agences/"): frozenset({AM, CX, AD}), ("GET", f"{V1}/agences/contexte"): CX_, ("POST", f"{V1}/agences/"): CX_,
     ("GET", f"{V1}/agences/{{agence_id}}"): CA, ("PATCH", f"{V1}/agences/{{agence_id}}"): CX_,
     ("PATCH", f"{V1}/agences/{{agence_id}}/photo"): CA, ("DELETE", f"{V1}/agences/{{agence_id}}"): CX_,
     ("GET", f"{V1}/agences/{{agence_id}}/categories"): CA, ("POST", f"{V1}/agences/{{agence_id}}/categories"): CA,
@@ -140,12 +144,19 @@ MATRICE: dict[tuple[str, str], object] = {
     # --- Mode Équipe : formulaire employé public (anonyme, sans compte), résultats réservés à la direction (CX Manager du siège) ---
     ("GET", f"{V1}/equipe/public/{{code_unite}}"): P, ("POST", f"{V1}/equipe/public/{{code_unite}}/reponses"): P,
     ("POST", f"{V1}/equipe/public/{{code_unite}}/idees"): P,
-    ("GET", f"{V1}/equipe/vue-ensemble"): CX_, ("GET", f"{V1}/equipe/croisement"): CX_, ("GET", f"{V1}/equipe/unites"): CX_,
-    ("GET", f"{V1}/equipe/idees"): CX_, ("GET", f"{V1}/equipe/actions"): CX_, ("POST", f"{V1}/equipe/actions"): CX_,
-    ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): CX_,
-    ("GET", f"{V1}/equipe/retours"): CX_, ("POST", f"{V1}/equipe/retours"): CX_,
-    ("POST", f"{V1}/equipe/unites"): CX_, ("PATCH", f"{V1}/equipe/unites/{{equipe_unite_id}}"): CX_,
-    ("POST", f"{V1}/equipe/unites/{{equipe_unite_id}}/nouveau-code"): CX_,
+    # RH : toute l'organisation ; chef d'unité : ses unités, sans idées ni commentaires ; direction : agrégats et croisement.
+    ("GET", f"{V1}/equipe/vue-ensemble"): frozenset({RH, CH, DG}), ("GET", f"{V1}/equipe/croisement"): DG_,
+    ("GET", f"{V1}/equipe/unites"): RHCH, ("GET", f"{V1}/equipe/agences"): RH_,
+    ("GET", f"{V1}/equipe/idees"): RH_, ("GET", f"{V1}/equipe/actions"): RHCH, ("POST", f"{V1}/equipe/actions"): RHCH,
+    ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): RHCH,
+    ("GET", f"{V1}/equipe/retours"): RH_, ("POST", f"{V1}/equipe/retours"): RH_,
+    ("POST", f"{V1}/equipe/unites"): RH_, ("PATCH", f"{V1}/equipe/unites/{{equipe_unite_id}}"): RH_,
+    ("POST", f"{V1}/equipe/unites/{{equipe_unite_id}}/nouveau-code"): RH_,
+    ("GET", f"{V1}/equipe/chefs"): RH_, ("GET", f"{V1}/equipe/chefs/candidats"): RH_, ("POST", f"{V1}/equipe/chefs"): RH_,
+    ("POST", f"{V1}/equipe/chefs/cumul"): RH_, ("PATCH", f"{V1}/equipe/chefs/{{utilisateur_id}}"): RH_,
+    ("DELETE", f"{V1}/equipe/chefs/{{utilisateur_id}}"): RH_,
+    # --- Direction : tableau du dirigeant (agrégats seulement) ---
+    ("GET", f"{V1}/direction/tableau"): DG_,
 }
 
 # Routes dont le contrôle de rôle est fait DANS la fonction (après la validation du corps par FastAPI) : un corps VALIDE est envoyé
@@ -179,7 +190,12 @@ BODIES_VALIDES = {
     ("PATCH", f"{V1}/agences/{{agence_id}}/categories/{{categorie_id}}"): {"nom": "Renommee"},
     ("POST", f"{V1}/veille/facebook/scrape"): {},
     ("POST", f"{V1}/veille/ingest"): {"items": []},
-    ("POST", f"{V1}/equipe/actions"): {"titre": "Action test", "origine": "Moral en baisse", "responsable": "Direction"},
+    ("POST", f"{V1}/equipe/actions"): {"titre": "Action test", "origine": "Moral en baisse", "responsable": "Direction",
+                                       "unite_id": str(uid("equA1"))},
+    ("POST", f"{V1}/equipe/chefs"): {"nom": "N", "prenom": "P", "email": "chef.nouveau@secret-matrice.io",
+                                     "password": "Un-Mot-De-Passe-Solide-2026", "unite_ids": [str(uid("equA1"))]},
+    ("POST", f"{V1}/equipe/chefs/cumul"): {"utilisateur_id": str(uid("cible")), "unite_ids": [str(uid("equA1"))]},
+    ("PATCH", f"{V1}/equipe/chefs/{{utilisateur_id}}"): {"unite_ids": [str(uid("equA1"))]},
     ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): {"statut": "en_cours"},
     ("POST", f"{V1}/equipe/retours"): {"vous_avez_dit": "Un retour", "nous_faisons": "Une action"},
     ("POST", f"{V1}/equipe/unites"): {"nom": "Equipe test", "groupe": "Boutiques", "metier": "premiere_ligne", "effectif": 8},
@@ -200,28 +216,31 @@ ECARTS_404_AVANT_403 = {
 }
 CORPS_INVALIDE = {"champ_inexistant_pour_provoquer_un_422": [1, 2, 3]}
 METHODES = ("get", "post", "put", "patch", "delete")
-IDENTITES = ("anonyme", AM, CX, AD, "cx_b", "am2")
-ROLE_DE = {AM: AM, CX: CX, AD: AD, "cx_b": CX, "am2": AM}
+IDENTITES = ("anonyme", AM, CX, AD, "cx_b", "am2", RH, CH, DG, "amchef")
+# Rôles portés par chaque identité : « amchef » cumule responsable d'agence (A1) et chef d'unité (un compte, deux sections).
+ROLES_DE = {AM: {AM}, CX: {CX}, AD: {AD}, "cx_b": {CX}, "am2": {AM}, RH: {RH}, CH: {CH}, DG: {DG}, "amchef": {AM, CH}}
 
 HACHAGE = get_password_hash("Motdepasse-123")
 
 
 IDS = {n: uid(n) for n in (
     "orgA", "orgB", "orgP", "A1", "A2", "B1", "qrA1", "qrA2", "qrB1", "catA1", "fbA1", "dcA1", "sugA1", "issA1", "actA1", "recA1", "epA1", "equA1", "eqActA1",
-    "admin", "cxA", "amA1", "amA2", "cxB", "cible")}
-EMAILS = {n: f"{n}@secret-matrice.io" for n in ("admin", "cxA", "amA1", "amA2", "cxB", "cible")}
+    "admin", "cxA", "amA1", "amA2", "cxB", "cible", "rhA", "chefA", "dgA", "amchefA")}
+EMAILS = {n: f"{n}@secret-matrice.io" for n in ("admin", "cxA", "amA1", "amA2", "cxB", "cible", "rhA", "chefA", "dgA", "amchefA")}
 MARQUEURS_SENSIBLES = (
     list(EMAILS.values()) + ["+22670123456", "SECRET-COMMENTAIRE-A", "Orange Secret A", "Banque Secrete B", "Traceback", 'File "',
                              "sqlalchemy", "psycopg", "IntegrityError", "OperationalError", "Secret-Contenu-Reco"])
 JETONS = {
     AD: create_access_token(str(IDS["admin"])), CX: create_access_token(str(IDS["cxA"])), AM: create_access_token(str(IDS["amA1"])),
     "cx_b": create_access_token(str(IDS["cxB"])), "am2": create_access_token(str(IDS["amA2"])),
+    RH: create_access_token(str(IDS["rhA"])), CH: create_access_token(str(IDS["chefA"])), DG: create_access_token(str(IDS["dgA"])),
+    "amchef": create_access_token(str(IDS["amchefA"])),
 }
 PARAMETRES = {  # nom de paramètre de chemin -> objet réel de l'organisation A
     "agence_id": "A1", "categorie_id": "catA1", "user_id": "cible", "org_id": "orgA", "organisation_id": "orgA", "qr_id": "qrA1",
     "feedback_id": "fbA1", "contact_id": "dcA1", "suggestion_id": "sugA1", "recommandation_id": "recA1", "issue_id": "issA1",
     "action_id": "actA1", "episode_id": "epA1", "equipe_action_id": "eqActA1", "code_unite": "equA1",
-    "equipe_unite_id": "equA1",
+    "equipe_unite_id": "equA1", "utilisateur_id": "chefA",
 }
 
 
@@ -241,9 +260,9 @@ def construire_contexte(monkeypatch=None):
                 Organisation(id=IDS["orgB"], nom="Banque Secrete B", active=True)])
     db.flush()
 
-    def utilisateur(cle, role, org, agence=None):
+    def utilisateur(cle, role, org, agence=None, secondaire=None):
         db.add(Utilisateur(id=IDS[cle], organisation_id=IDS[org], agence_id=IDS[agence] if agence else None, nom="Nom", prenom="Prenom",
-                           email=EMAILS[cle], mot_de_passe_hash=HACHAGE, role=role, active=True))
+                           email=EMAILS[cle], mot_de_passe_hash=HACHAGE, role=role, role_secondaire=secondaire, active=True))
 
     def agence(cle, org, qr, code):
         db.add(Agence(id=IDS[cle], organisation_id=IDS[org], nom=f"Agence {cle}", ville="V", active=True, seuil_alerte=70))
@@ -255,6 +274,8 @@ def construire_contexte(monkeypatch=None):
     utilisateur("admin", UserRole.ADMIN, "orgP"); utilisateur("cxA", UserRole.CX_MANAGER, "orgA")
     utilisateur("amA1", UserRole.AGENCY_MANAGER, "orgA", "A1"); utilisateur("amA2", UserRole.AGENCY_MANAGER, "orgA", "A2")
     utilisateur("cxB", UserRole.CX_MANAGER, "orgB"); utilisateur("cible", UserRole.AGENCY_MANAGER, "orgA", "A1")
+    utilisateur("rhA", UserRole.RH, "orgA"); utilisateur("chefA", UserRole.CHEF_UNITE, "orgA"); utilisateur("dgA", UserRole.DIRECTION, "orgA")
+    utilisateur("amchefA", UserRole.AGENCY_MANAGER, "orgA", "A1", secondaire=UserRole.CHEF_UNITE)
     db.flush()
     db.get(Organisation, IDS["orgA"]).created_by_id = IDS["admin"]      # l'administrateur gère l'organisation A
     db.add(Categorie(id=IDS["catA1"], agence_id=IDS["A1"], nom="Categorie A1", active=True, cree_par_id=IDS["amA1"]))
@@ -276,7 +297,10 @@ def construire_contexte(monkeypatch=None):
     # Mode Équipe : une unité de l'organisation A (son code public = son identifiant, pour instancier {code_unite}) et une action.
     db.add(EquipeUnite(id=IDS["equA1"], organisation_id=IDS["orgA"], nom="Unite A1", groupe="Boutiques", metier="premiere_ligne",
                        effectif=10, code=str(IDS["equA1"])))
-    db.add(EquipeAction(id=IDS["eqActA1"], organisation_id=IDS["orgA"], titre="Action equipe A", origine="Moral", responsable="RH"))
+    db.flush()
+    db.add(EquipeAction(id=IDS["eqActA1"], organisation_id=IDS["orgA"], titre="Action equipe A", origine="Moral", responsable="RH",
+                        unite_id=IDS["equA1"]))
+    db.execute(equipe_unite_chefs.insert(), [{"unite_id": IDS["equA1"], "utilisateur_id": IDS[c]} for c in ("chefA", "amchefA")])
     db.commit()
     db.close()
 
@@ -340,7 +364,7 @@ def executer_route(methode, chemin, decision):
         if identite == "anonyme":
             r = appeler(ctx.client, methode, chemin, identite, corps_refus, False)
             observations.append(dict(identite=identite, phase="anonyme", statut=r.status_code, texte=r.text, entetes=r.headers))
-        elif ROLE_DE[identite] not in decision:
+        elif not (ROLES_DE[identite] & decision):
             # rôle non autorisé : identifiant inexistant (le 403 doit précéder le 404), puis objet réel de l'organisation A
             for reel, phase in ((False, "role_refuse"), (True, "role_refuse_objet_reel")):
                 if reel and not a_des_objets:
@@ -353,8 +377,10 @@ def executer_route(methode, chemin, decision):
     refus_ont_modifie_la_base = photo(ctx.moteur) != avant
 
     # --- Phase 2 : accès normal des rôles autorisés sur leurs propres objets (base neuve à chaque identité) ---
-    for identite in (AM, CX, AD):
-        if identite not in decision:
+    for identite in (AM, CX, AD, RH, CH, DG, "amchef"):
+        if not (ROLES_DE[identite] & decision):
+            continue
+        if identite == "amchef" and AM in decision:   # côté clients, le compte cumulé EST un responsable d'agence (déjà vérifié avec am)
             continue
         ctx = construire_contexte()
         corps = BODIES_PAR_ROLE.get(((methode, chemin), identite), BODIES_VALIDES.get((methode, chemin), {}))

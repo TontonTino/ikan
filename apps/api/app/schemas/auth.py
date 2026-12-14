@@ -19,6 +19,7 @@ class UserPublic(BaseModel):
     prenom: str
     email: str
     role: UserRole
+    role_secondaire: UserRole | None = None   # second rôle cumulé (chef d'unité) : le menu affiche les deux sections
     organisation_id: uuid.UUID
     agence_id: uuid.UUID | None = None
     organisation_nom: str | None = None

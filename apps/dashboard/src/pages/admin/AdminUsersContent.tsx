@@ -38,6 +38,16 @@ const ROLE_BADGES: Record<string, { bg: string; text: string; border: string }> 
   admin: { bg: 'var(--color-surveiller-fond)', text: 'var(--color-surveiller-texte)', border: 'var(--color-surveiller-fond)' },
   cx_manager: { bg: 'var(--color-neutre-fond)', text: 'var(--color-neutre-texte)', border: 'var(--color-neutre-fond)' },
   agency_manager: { bg: 'var(--color-bon-fond)', text: 'var(--color-bon-texte)', border: 'var(--color-bon-fond)' },
+  rh: { bg: 'var(--color-bon-fond)', text: 'var(--color-bon-texte)', border: 'var(--color-bon-fond)' },
+  direction: { bg: 'var(--color-surveiller-fond)', text: 'var(--color-surveiller-texte)', border: 'var(--color-surveiller-fond)' },
+};
+
+// Comptes « tête » qu'ouvre l'administrateur dans une organisation : un domaine chacun.
+const ROLES_ADMIN = ['cx_manager', 'rh', 'direction'] as const;
+const AIDE_ROLE_ADMIN: Record<(typeof ROLES_ADMIN)[number], string> = {
+  cx_manager: 'Voit les avis clients de toute l’organisation et gère les responsables d’agence.',
+  rh: 'Voit l’écoute des équipes, crée les équipes et nomme les chefs d’unité. Aucun accès aux avis clients.',
+  direction: 'Voit le tableau de direction et le croisement clients × équipes, en chiffres agrégés seulement.',
 };
 
 // Contenu de l'onglet "Utilisateurs" de la page Gestion des agences.
@@ -139,7 +149,7 @@ export default function AdminUsersContent() {
       return;
     }
     if (isAdmin && !editingUser && !form.organisation_id) {
-      showToast(`Choisissez l’organisation de ce ${RESPONSABLE_CX}.`);
+      showToast('Choisissez l’organisation de ce compte.');
       return;
     }
 
@@ -158,10 +168,10 @@ export default function AdminUsersContent() {
 
       if (editingUser) {
         await utilisateursApi.update(editingUser.id, payload);
-        showToast(isAdmin ? `${ROLE_LABELS_VOCABULAIRE.cx_manager} modifié` : 'Utilisateur modifié');
+        showToast(isAdmin ? 'Compte modifié' : 'Utilisateur modifié');
       } else {
         await utilisateursApi.create(payload);
-        showToast(isAdmin ? `${ROLE_LABELS_VOCABULAIRE.cx_manager} créé` : "Responsable d’agence créé");
+        showToast(isAdmin ? `Compte créé : ${ROLE_LABELS_VOCABULAIRE[form.role as keyof typeof ROLE_LABELS_VOCABULAIRE] ?? ''}` : "Responsable d’agence créé");
       }
 
       const r = await utilisateursApi.list();
@@ -214,7 +224,7 @@ export default function AdminUsersContent() {
   const displayedUsers = useMemo(() => {
     return users
       .filter((u) => {
-        if (isAdmin) return u.role === 'cx_manager';
+        if (isAdmin) return (ROLES_ADMIN as readonly string[]).includes(u.role);
         if (isCXManager) return u.role === 'agency_manager';
         return false;
       })
@@ -244,10 +254,10 @@ export default function AdminUsersContent() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-encre)' }}>
-            {isAdmin ? `${ROLE_LABELS_PLURIEL.cx_manager} (${displayedUsers.length})` : `${ROLE_LABELS_PLURIEL.agency_manager} (${displayedUsers.length})`}
+            {isAdmin ? `Comptes des organisations (${displayedUsers.length})` : `${ROLE_LABELS_PLURIEL.agency_manager} (${displayedUsers.length})`}
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-text-2)' }}>
-            {isAdmin ? 'Gérez les accès et les comptes des responsables CX.' : 'Gérez les comptes des responsables d’agences du réseau.'}
+            {isAdmin ? 'Responsables expérience client, ressources humaines et direction : chacun ne voit que son domaine.' : 'Gérez les comptes des responsables d’agences du réseau.'}
           </p>
         </div>
         <button
@@ -301,7 +311,7 @@ export default function AdminUsersContent() {
       {showForm && (
         <div style={{ background: 'var(--color-surface)', borderRadius: '24px', padding: '24px 28px', border: '1px solid var(--color-trait)' }}>
           <h3 style={{ margin: '0 0 16px', fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-encre)' }}>
-            {editingUser ? "Modifier l'utilisateur" : (isAdmin ? `Créer un ${RESPONSABLE_CX}` : "Créer un responsable d’agence")}
+            {editingUser ? "Modifier l'utilisateur" : (isAdmin ? 'Créer un compte' : "Créer un responsable d’agence")}
           </h3>
 
           <form onSubmit={saveUser} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
@@ -355,6 +365,24 @@ export default function AdminUsersContent() {
                   : 'Transmettez ce mot de passe à la personne : il n’est pas envoyé par e-mail.'}
               </p>
             </div>
+
+            {isAdmin && (
+              <div>
+                <label htmlFor="user-role" style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-text-2)', display: 'block', marginBottom: '4px' }}>Rôle *</label>
+                <select
+                  id="user-role"
+                  required
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--color-trait)', boxSizing: 'border-box', background: 'var(--color-surface)', minHeight: 44 }}
+                >
+                  {ROLES_ADMIN.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                </select>
+                <p style={{ margin: '4px 0 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-2)' }}>
+                  {AIDE_ROLE_ADMIN[(ROLES_ADMIN as readonly string[]).includes(form.role) ? (form.role as (typeof ROLES_ADMIN)[number]) : 'cx_manager']}
+                </p>
+              </div>
+            )}
 
             {isAdmin && (
               <div>

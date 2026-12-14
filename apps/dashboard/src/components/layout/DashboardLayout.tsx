@@ -8,7 +8,7 @@ import BackButton from './BackButton';
 import Sidebar, { SIDEBAR_ID } from './Sidebar';
 import NotificationCenter, { type FileATraiter } from './NotificationCenter';
 import { useMiseAJourAuto } from '../../hooks/useMiseAJourAuto';
-import { ROLE_NAV_SECTIONS, type NavSection } from './navigation';
+import { sectionsPour, type NavSection } from './navigation';
 import YamChatPanel, { YAM_PANEL_ID } from '../agent/YamChatPanel';
 import { useYamStore } from '../../stores/yamStore';
 import { useMediaQuery, DESKTOP_QUERY } from '../ui/useMediaQuery';
@@ -236,7 +236,7 @@ export default function DashboardLayout() {
   };
 
   // Badge « Alertes » du menu = alertes de seuil actives ; la cloche compte la file « À traiter ».
-  const navSections: NavSection[] = (user ? ROLE_NAV_SECTIONS[user.role] || [] : []).map((section) => ({
+  const navSections: NavSection[] = (user ? sectionsPour(user) : []).map((section) => ({
     ...section,
     items: section.items.map((item) =>
       item.path === '/alertes' && alertesActives > 0 ? { ...item, badge: alertesActives, badgeUrgent: true } : item,
@@ -269,6 +269,12 @@ export default function DashboardLayout() {
     if (location.pathname.includes('/suggestions')) return 'Suggestions';
     if (location.pathname.includes('/demandes-rappel')) return 'Demandes de rappel';
     if (location.pathname.includes('/veille')) return 'Réseaux sociaux';
+    if (location.pathname.startsWith('/direction')) return 'Tableau de direction';
+    if (location.pathname.startsWith('/equipe/croisement')) return 'Clients et équipes';
+    if (location.pathname.startsWith('/equipe/ecoute')) return user?.role === 'rh' ? 'Idées et actions' : 'Plan d’action';
+    if (location.pathname.startsWith('/equipe/equipes')) return user?.role === 'rh' ? 'Équipes et affiches' : 'Affiches QR';
+    if (location.pathname.startsWith('/equipe/chefs')) return 'Chefs d’unité';
+    if (location.pathname.startsWith('/equipe')) return user?.role === 'rh' ? 'Écoute des équipes' : 'Écoute de mon équipe';
     return 'Tableau de bord';
   };
 

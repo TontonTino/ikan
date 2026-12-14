@@ -94,7 +94,7 @@ def _index(conn):
 
 def test_la_tete_alembic_est_la_035_et_suit_la_034():
     scripts = ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini")))
-    assert scripts.get_heads() == ["036_mode_equipe"]      # la 036 (mode Équipe) suit la 035
+    assert scripts.get_heads() == ["037_roles_equipe_direction"]   # la 036 (mode Équipe) suit la 035, puis la 037
     assert scripts.get_revision("036_mode_equipe").down_revision == REV
     assert scripts.get_revision(REV).down_revision == REV_PRECEDENTE
 
