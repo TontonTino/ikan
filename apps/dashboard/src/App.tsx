@@ -20,6 +20,7 @@ const EquipeCroisementPage = lazy(() => import('./pages/equipe/EquipeCroisementP
 const EquipeEcoutePage = lazy(() => import('./pages/equipe/EquipeEcoutePage'));
 const EquipeUnitesPage = lazy(() => import('./pages/equipe/EquipeUnitesPage'));
 const EquipeChefsPage = lazy(() => import('./pages/equipe/EquipeChefsPage'));
+const EquipeQuestionsPage = lazy(() => import('./pages/equipe/EquipeQuestionsPage'));
 const DirectionPage = lazy(() => import('./pages/direction/DirectionPage'));
 const AdminOrgsPage = lazy(() => import('./pages/admin/AdminOrgsPage'));
 const GestionAgencesPage = lazy(() => import('./pages/admin/GestionAgencesPage'));
@@ -135,6 +136,7 @@ export default function App() {
         {/* Mode Équipe — écoute anonyme des employés (résultats agrégés à seuil par l'API) */}
         <Route path="equipe" element={<RoleRoute pattern="/equipe"><EquipeVueEnsemblePage /></RoleRoute>} />
         <Route path="equipe/croisement" element={<RoleRoute pattern="/equipe/croisement"><EquipeCroisementPage /></RoleRoute>} />
+        <Route path="equipe/questions" element={<RoleRoute pattern="/equipe/questions"><EquipeQuestionsPage /></RoleRoute>} />
         <Route path="equipe/ecoute" element={<RoleRoute pattern="/equipe/ecoute"><EquipeEcoutePage /></RoleRoute>} />
         <Route path="equipe/equipes" element={<RoleRoute pattern="/equipe/equipes"><EquipeUnitesPage /></RoleRoute>} />
         <Route path="equipe/chefs" element={<RoleRoute pattern="/equipe/chefs"><EquipeChefsPage /></RoleRoute>} />

@@ -184,3 +184,62 @@
 .eq-aide--intro { margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
 .eq-formulaire--panneau .eq-agences > div { max-height: none; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .eq-formulaire--panneau .eq-case { min-height: 40px; }
+
+/* ── Question par question (RH-07) ─────────────────────────────────────────────────────────────── */
+.eq-q__filtre { display: inline-flex; flex-direction: column; gap: var(--space-1); align-self: flex-start; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-2); }
+.eq-q__filtre select {
+  min-width: 260px; min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--color-trait); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-encre); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium);
+}
+.eq-q__filtre select:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--color-accent); }
+
+.eq-q { margin: 0; padding: 0; list-style: none; }
+.eq-q__entete, .eq-q__ligne {
+  display: grid; grid-template-columns: minmax(0, 2.4fr) 5.5rem 4rem 6.5rem minmax(0, 1.8fr);
+  gap: var(--space-4); align-items: center;
+}
+.eq-q__entete {
+  padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-trait);
+  font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-2); text-transform: uppercase; letter-spacing: .06em;
+}
+.eq-q__ligne { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-trait); }
+.eq-q__ligne:last-child { border-bottom: 0; padding-bottom: 0; }
+.eq-q__libelle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eq-q__libelle b { font-size: var(--text-sm); color: var(--color-encre); }
+.eq-q__libelle span { font-size: var(--text-xs); line-height: 1.45; color: var(--color-text-2); }
+.eq-q__signal {
+  align-self: flex-start; margin-top: var(--space-1); padding: 1px var(--space-2); border-radius: var(--radius-pill);
+  background: var(--color-critique-fond); color: var(--color-critique-texte); font-size: var(--text-xs); font-style: normal; font-weight: var(--weight-semibold);
+}
+.eq-q__score { font-size: var(--text-xl); font-weight: var(--weight-bold); color: var(--color-encre); font-variant-numeric: tabular-nums; }
+.eq-q__score small { font-size: var(--text-xs); font-weight: var(--weight-regular); color: var(--color-text-2); }
+.eq-q__score--critique { color: var(--color-critique-texte); }
+.eq-q__ecart { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-2); font-variant-numeric: tabular-nums; }
+.eq-q__ecart--baisse { color: var(--color-critique-texte); }
+.eq-q__ecart--hausse { color: var(--color-bon-texte); }
+
+.eq-q__courbe path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.eq-q__courbe circle { stroke: none; }
+.eq-q__courbe-repere { stroke: var(--color-trait); stroke-width: 1; stroke-dasharray: 2 3; }
+.eq-q__courbe--bon path { stroke: var(--color-marque); } .eq-q__courbe--bon circle { fill: var(--color-marque); }
+.eq-q__courbe--surveiller path { stroke: var(--dataviz-attention); } .eq-q__courbe--surveiller circle { fill: var(--dataviz-attention); }
+.eq-q__courbe--critique path { stroke: var(--color-critique-texte); } .eq-q__courbe--critique circle { fill: var(--color-critique-texte); }
+
+.eq-q__repartition { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.eq-q__repartition--vide { color: var(--color-text-2); }
+.eq-q__pile { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--color-neutre-fond); gap: 2px; }
+.eq-q__part { display: block; height: 100%; }
+.eq-q__part--defavorable { background: var(--color-critique-texte); }
+.eq-q__part--neutre { background: var(--color-trait); }
+.eq-q__part--favorable { background: var(--color-marque); }
+.eq-q__pourcentages { font-size: var(--text-xs); color: var(--color-text-2); }
+.eq-q__pourcentages b { color: var(--color-encre); }
+
+@media (max-width: 860px) {
+  .eq-q__entete { display: none; }
+  .eq-q__ligne { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: var(--space-3); }
+  .eq-q__libelle { grid-column: 1 / -1; }
+  .eq-q__repartition { grid-column: 1 / -1; }
+  .eq-q__courbe { justify-self: end; }
+  .eq-q__filtre, .eq-q__filtre select { width: 100%; min-width: 0; }
+}

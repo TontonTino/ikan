@@ -251,6 +251,8 @@ export const veilleApi = {
 export const equipeApi = {
   vueEnsemble: () => api.get<import('../pages/equipe/types').EquipeVueEnsemble>('/equipe/vue-ensemble'),
   croisement: () => api.get<import('../pages/equipe/types').EquipeCroisement>('/equipe/croisement'),
+  questions: (uniteId?: string | null) =>
+    api.get<import('../pages/equipe/types').EquipeQuestions>('/equipe/questions', { params: uniteId ? { unite_id: uniteId } : {} }),
   unites: () => api.get<import('../pages/equipe/types').EquipeUniteLien[]>('/equipe/unites'),
   idees: () => api.get<import('../pages/equipe/types').EquipeThemeIdees[]>('/equipe/idees'),
   actions: () => api.get<import('../pages/equipe/types').EquipeAction[]>('/equipe/actions'),
