@@ -62,6 +62,8 @@ def get_current_user(
     if request is not None:
         request.state.acteur_id = str(user.id)
         request.state.acteur_role = user.role.value if hasattr(user.role, "value") else str(user.role)
+        # Moteur de la session de CETTE requête : le journal d'audit des refus écrit au même endroit (jamais un moteur par défaut).
+        request.state.bind_journal = db.get_bind()
     return user
 
 

@@ -8,6 +8,9 @@ sont authentifiés, méthode, route, adresse IP, code HTTP, motif.
 Jamais journalisés : jeton, mot de passe, corps de requête, query string, URL avec identifiants réels (on enregistre le
 MODÈLE de route), texte d'avis, téléphone, e-mail (le motif est tronqué et passé par `masquer_contacts`).
 Les 404 ne sont pas journalisés (bruit sans valeur de sécurité).
+
+Les 403 d'un compte connecté sont AUSSI écrits dans le journal d'audit de l'application, avec une alerte aux administrateurs au-delà
+de 5 refus en 10 minutes (voir app/services/journal_audit.journaliser_acces_refuse).
 """
 import json
 import logging
@@ -53,7 +56,15 @@ def evenement_acces_refuse(request: Request, code: int, motif: object) -> dict:
 async def _gestionnaire_http(request: Request, exc: StarletteHTTPException):
     if exc.status_code in CODES_JOURNALISES:
         try:
-            journal.warning("%s", json.dumps(evenement_acces_refuse(request, exc.status_code, exc.detail), ensure_ascii=False))
+            evenement = evenement_acces_refuse(request, exc.status_code, exc.detail)
+            journal.warning("%s", json.dumps(evenement, ensure_ascii=False))
+            # Journal d'audit (visible par l'administrateur, AD-08) : les 403 d'un compte CONNECTÉ seulement. Les 401 (session
+            # expirée, visiteur non connecté) restent dans le journal technique : ce serait du bruit sans valeur d'enquête.
+            bind = getattr(request.state, "bind_journal", None)
+            if exc.status_code == 403 and evenement["utilisateur_id"] and bind is not None:
+                from app.services.journal_audit import journaliser_acces_refuse
+                journaliser_acces_refuse(acteur_id=evenement["utilisateur_id"], acteur_role=evenement["role"], methode=request.method,
+                                         route=evenement["route"], code=403, requete=request, bind=bind)
         except Exception:  # noqa: BLE001 — le journal ne doit jamais changer la réponse envoyée
             pass
     return await http_exception_handler(request, exc)

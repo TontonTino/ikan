@@ -56,11 +56,15 @@ ALERTE_EPISODE_TERMINE = "alerte_episode.termine"                          # év
 PURGE_SIMULEE = "donnees.purge_simulee"                                    # mode simulation : ce qui SERAIT effacé, rien n'est modifié
 COORDONNEES_EFFACEES = "donnees.coordonnees_effacees"                      # mode réel : un lot de coordonnées effacées
 
+# Accès refusés (SD-10) : un compte CONNECTÉ reçoit un 403 (route hors de son rôle, objet d'une autre organisation…).
+ACCES_REFUSE = "acces.refuse"
+REFUS_REPETES = "securite.refus_repetes"                                   # alerte : SEUIL_REFUS refus en FENETRE_REFUS pour un même compte
+
 CODES_ACTION = (
     ORGANISATION_CREEE, ORGANISATION_MODIFIEE, ORGANISATION_DESACTIVEE, ORGANISATION_REACTIVEE, FORFAIT_MODIFIE, COMPTE_CREE, COMPTE_MODIFIE,
     COMPTE_SUSPENDU, COMPTE_ADMIN_CREE, COMPTE_MOT_DE_PASSE_REINITIALISE, COMPTE_MOT_DE_PASSE_MODIFIE, AGENCE_CREEE, AGENCE_MODIFIEE, AGENCE_SUPPRIMEE, QR_SUPPRIME, PARAMETRES_MODIFIES,
     REFUS_DERNIER_ADMIN, CONNEXION_ECHOUEE, CONNEXION_LIMITEE, ALERTE_EPISODE_OUVERT, ALERTE_EPISODE_TERMINE,
-    ALERTE_EPISODE_PRIS_EN_CHARGE, PURGE_SIMULEE, COORDONNEES_EFFACEES,
+    ALERTE_EPISODE_PRIS_EN_CHARGE, PURGE_SIMULEE, COORDONNEES_EFFACEES, ACCES_REFUSE, REFUS_REPETES,
 )
 
 ROLE_ANONYME = "anonyme"
@@ -239,4 +243,104 @@ def journaliser_independant(db: Session, *, action: str, acteur, resultat: str =
         return _ecrire(bind, ligne, dedoublonner_fenetre, email_a_resoudre)
     except Exception as erreur:  # noqa: BLE001
         technique.error("Écriture du journal d'audit impossible (action=%s, %s)", action, type(erreur).__name__)
+        return False
+
+
+
+# ── Accès refusés (SD-10) ──────────────────────────────────────────────────────────────────────────────────────────────────────
+# Un 403 sur un compte connecté écrit une ligne « acces.refuse » (route MODÈLE, jamais l'URL réelle ni la query string). Le compte
+# est relu en base dans le fil d'écriture (e-mail et organisation, pour les filtres du journal). Au SEUIL_REFUS-ième refus en
+# FENETRE_REFUS, une ligne « securite.refus_repetes » est ajoutée et les administrateurs actifs sont prévenus par e-mail (si le SMTP
+# est configuré), au plus une fois par compte et par fenêtre. Le comptage se fait EN BASE : juste même avec plusieurs processus.
+# Au-delà de PLAFOND_REFUS lignes par compte et par fenêtre, les refus ne sont plus écrits (le journal technique les garde tous) :
+# un compte qui martèle une route ne peut pas remplir la table.
+SEUIL_REFUS = 5
+FENETRE_REFUS = timedelta(minutes=10)
+PLAFOND_REFUS = 30
+
+
+def _nombre_recent(session: Session, action: str, acteur_id: uuid.UUID, depuis: datetime) -> int:
+    return session.execute(select(func.count()).select_from(JournalAudit).where(
+        JournalAudit.action == action, JournalAudit.acteur_id == acteur_id, JournalAudit.date_action >= depuis)).scalar_one()
+
+
+def _prevenir_les_administrateurs(bind, email_compte: str, role: str, nombre: int) -> None:
+    from app.models.enums import UserRole
+    from app.services.email_service import envoyer_email
+
+    with Session(bind=bind) as session:
+        destinataires = [e for (e,) in session.execute(select(Utilisateur.email).where(
+            Utilisateur.role == UserRole.ADMIN, Utilisateur.active.is_(True))).all() if e]
+    corps = (f"<p>Le compte <b>{email_compte}</b> (rôle : {role}) s'est vu refuser l'accès {nombre} fois en "
+             f"{int(FENETRE_REFUS.total_seconds() // 60)} minutes.</p>"
+             "<p>Cela peut être une erreur de configuration (menu, lien enregistré) ou une tentative d'accéder à des données d'une "
+             "autre organisation. Le détail est dans IKAN AI, rubrique <b>Journal d'audit</b>, action « Accès refusé ».</p>")
+    for destinataire in destinataires:
+        envoyer_email(destinataire, "IKAN AI — accès refusés répétés sur un compte", corps)
+
+
+def _ecrire_acces_refuse(bind, ligne: JournalAudit) -> None:
+    """Fil d'écriture : relit le compte, applique le plafond, écrit, puis lève l'alerte au seuil. Ne lève jamais."""
+    try:
+        alerte = None
+        with Session(bind=bind, expire_on_commit=False) as session:
+            if session.get_bind().dialect.name == "postgresql":
+                session.execute(text("SET LOCAL statement_timeout = 2000"))
+            compte = session.execute(select(Utilisateur.email, Utilisateur.organisation_id)
+                                     .where(Utilisateur.id == ligne.acteur_id)).first()
+            if compte is not None:
+                ligne.acteur_email = (compte[0] or None) and compte[0][:255]
+                ligne.organisation_id = compte[1]
+            depuis = ligne.date_action - FENETRE_REFUS
+            deja = _nombre_recent(session, ACCES_REFUSE, ligne.acteur_id, depuis)
+            if deja >= PLAFOND_REFUS:
+                return
+            session.add(ligne)
+            session.flush()
+            if deja + 1 >= SEUIL_REFUS and _nombre_recent(session, REFUS_REPETES, ligne.acteur_id, depuis) == 0:
+                session.add(JournalAudit(
+                    id=uuid.uuid4(), acteur_id=ligne.acteur_id, acteur_role=ligne.acteur_role, acteur_email=ligne.acteur_email,
+                    action=REFUS_REPETES, cible_type="utilisateur", cible_id=str(ligne.acteur_id), cible_libelle=ligne.acteur_email,
+                    organisation_id=ligne.organisation_id, resultat="refus", details={"refus": deja + 1, "minutes": int(FENETRE_REFUS.total_seconds() // 60)},
+                    adresse_ip=ligne.adresse_ip, date_action=ligne.date_action,
+                ))
+                alerte = (ligne.acteur_email or str(ligne.acteur_id), ligne.acteur_role, deja + 1)
+            session.commit()
+        if alerte:
+            _prevenir_les_administrateurs(bind, *alerte)
+    except Exception as erreur:  # noqa: BLE001
+        technique.error("Écriture d'un accès refusé impossible (%s)", type(erreur).__name__)
+
+
+def _ecrire_acces_refuse_differe(bind, ligne: JournalAudit) -> None:
+    try:
+        _ecrire_acces_refuse(bind, ligne)
+    finally:
+        _EN_ATTENTE.release()
+
+
+def journaliser_acces_refuse(*, acteur_id: str, acteur_role: Optional[str], methode: str, route: str, code: int,
+                             requete: Optional[Request], bind) -> bool:
+    """Appelé par le gestionnaire des refus (app/core/journal_acces.py) pour un 403 sur un compte connecté. Ne lève jamais ; la réponse
+    n'attend pas l'écriture (fil séparé, même file bornée que les connexions)."""
+    try:
+        ligne = JournalAudit(
+            id=uuid.uuid4(), acteur_id=uuid.UUID(str(acteur_id)), acteur_role=(acteur_role or "inconnu")[:30], acteur_email=None,
+            action=ACCES_REFUSE, cible_type="route", cible_id=None, cible_libelle=f"{methode} {route}"[:200], organisation_id=None,
+            resultat="refus", details={"code": code}, adresse_ip=ip_de_requete(requete), date_action=datetime.now(timezone.utc),
+        )
+        if not EXECUTION_DIFFEREE:
+            _ecrire_acces_refuse(bind, ligne)
+            return True
+        if not _EN_ATTENTE.acquire(blocking=False):
+            technique.error("Journal d'audit saturé : accès refusé non écrit")
+            return False
+        try:
+            _ECRIVAINS.submit(_ecrire_acces_refuse_differe, bind, ligne)
+        except Exception:  # noqa: BLE001
+            _EN_ATTENTE.release()
+            raise
+        return True
+    except Exception as erreur:  # noqa: BLE001
+        technique.error("Journal d'audit : accès refusé non écrit (%s)", type(erreur).__name__)
         return False
