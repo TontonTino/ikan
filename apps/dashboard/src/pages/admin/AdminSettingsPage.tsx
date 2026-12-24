@@ -86,8 +86,10 @@ export function ParametresVue({ settings, nom, retentionTexte, erreurs, saving, 
           borderRadius: '16px', padding: '12px 16px', fontSize: 'var(--text-sm)', lineHeight: 1.5,
         }}
       >
-        <strong>À savoir :</strong> la durée de conservation est affichée aux clients dans la case de consentement, mais aucune suppression
-        automatique n’est encore effectuée. Autres paramètres : bientôt disponibles.
+        <strong>À savoir :</strong> chaque nuit, ce qui dépasse la durée de conservation est effacé : les coordonnées laissées pour un
+        rappel, et les textes libres (commentaires et suggestions des clients, commentaires et idées des employés). Les notes et les
+        statistiques sont conservées. Tant que l’équipe technique n’a pas activé l’effacement réel sur le serveur, IKAN AI se contente
+        de compter ce qui serait effacé, dans le Journal d’audit. Autres paramètres : bientôt disponibles.
       </div>
 
       <div style={carte}>
@@ -117,7 +119,7 @@ export function ParametresVue({ settings, nom, retentionTexte, erreurs, saving, 
           <span>Conservation des données</span>
         </h2>
         <div>
-          <label htmlFor="param-retention" style={etiquette}>Durée de conservation des avis clients (mois)</label>
+          <label htmlFor="param-retention" style={etiquette}>Durée de conservation des données personnelles (mois)</label>
           <input
             id="param-retention"
             type="text"
@@ -132,7 +134,7 @@ export function ParametresVue({ settings, nom, retentionTexte, erreurs, saving, 
           {erreurs.retention_mois && <p id="param-retention-erreur" role="alert" style={erreurStyle}>{erreurs.retention_mois}</p>}
           <p id="param-retention-aide" style={aide}>
             {borneRetention ? `De ${borneRetention.min} à ${borneRetention.max} mois. ` : ''}
-            Durée annoncée aux clients dans la case de consentement.
+            Durée annoncée aux clients dans la case de consentement, et appliquée aux textes libres.
           </p>
         </div>
       </div>
