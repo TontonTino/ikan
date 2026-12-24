@@ -24,7 +24,7 @@ def _client(role):
     return TestClient(app), user
 
 
-@pytest.mark.parametrize("role", [UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER])
+@pytest.mark.parametrize("role", [UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER, UserRole.DIRECTION])
 def test_agent_token_delivre_pour_les_roles_yam(role):
     client, user = _client(role)
     r = client.get("/auth/agent-token")
@@ -36,8 +36,9 @@ def test_agent_token_delivre_pour_les_roles_yam(role):
     assert claims["type"] == "access" and claims["sub"] == str(user.id)
 
 
-def test_agent_token_refuse_a_l_admin():
-    client, _ = _client(UserRole.ADMIN)
+@pytest.mark.parametrize("role", [UserRole.ADMIN, UserRole.RH, UserRole.CHEF_UNITE])
+def test_agent_token_refuse_aux_roles_sans_yam(role):
+    client, _ = _client(role)
     assert client.get("/auth/agent-token").status_code == 403
 
 

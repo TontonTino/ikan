@@ -11,7 +11,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from sqlalchemy.orm import Session
 
 from app.agent import action_service, qa_service, queries
-from app.api.deps import require_agent_access
+from app.agent import direction as yam_direction
+from app.api.deps import jeton_brut, require_agent_access, require_direction
 from app.config.settings import settings
 from app.db.session import SessionLocal, get_db
 from app.models.enums import CriticiteType
@@ -19,6 +20,7 @@ from app.providers.llm_provider import LLMEmptyResponseError, LLMProviderError
 from app.models.enums import UserRole
 from app.models.readonly import Utilisateur
 from app.schemas.models import (
+    DirectionAskRequest,
     AskRequest,
     AskResponse,
     BrouillonRequest,
@@ -91,6 +93,26 @@ def ask(
         logger.exception("Échec de l'appel au LLM")
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=MESSAGE_YAM_INDISPONIBLE) from exc
     return AskResponse(**resultat)
+
+
+@agent_router.post("/direction/ask", response_model=AskResponse)
+def ask_direction(
+    payload: DirectionAskRequest,
+    current_user: Utilisateur = Depends(require_direction),
+    jeton: str = Depends(jeton_brut),
+):
+    """DG-04 — YAM pour la Direction : réponse rédigée à partir des seuls chiffres agrégés du Tableau de direction et du
+    croisement clients × équipes, lus dans l'API principale avec le jeton de l'appelant (voir app/agent/direction.py)."""
+    try:
+        resultat = yam_direction.repondre(payload.question, jeton)
+    except yam_direction.ErreurFaits as exc:
+        logger.warning("YAM direction : faits indisponibles (%s)", exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=MESSAGE_YAM_INDISPONIBLE) from exc
+    except (LLMProviderError, requests.RequestException) as exc:
+        logger.exception("YAM direction : échec de l'appel au LLM")
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=MESSAGE_YAM_INDISPONIBLE) from exc
+    return AskResponse(intention="direction", reponse=resultat["reponse"],
+                       donnees={"controle": resultat["controle"], "mois": resultat["mois"]}, conversation_id=uuid.uuid4())
 
 
 @agent_router.get("/proactive-summary", response_model=ProactiveSummaryResponse)

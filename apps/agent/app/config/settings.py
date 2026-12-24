@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     LLM_MAX_TOKENS_REPONSE: int = 1500
     LLM_MAX_TOKENS_PLAFOND: int = 4000
 
+    # API principale (apps/api), jointe en interne pour YAM Direction : le Tableau de direction et le croisement y sont déjà
+    # agrégés et masqués sous le seuil d'anonymat. Même serveur en production, donc adresse locale par défaut.
+    IKAN_API_URL_INTERNE: str = "http://127.0.0.1:8000/api/v1"
+
     # Hugging Face — réservé, non utilisé par le classifieur d'intention actuel
     # (moteur à mots-clés déterministe, voir app/agent/intent_classifier.py).
     HF_API_KEY: str = ""

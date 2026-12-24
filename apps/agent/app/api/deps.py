@@ -92,3 +92,21 @@ def require_agent_access(current_user: Utilisateur = Depends(get_current_user)) 
         logger.warning("Accès YAM refusé : rôle %s non autorisé (utilisateur %s)", current_user.role.value, current_user.id)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MESSAGE_YAM_RESERVE)
     return current_user
+
+
+MESSAGE_YAM_DIRECTION = "Cet espace de YAM est réservé à la Direction."
+
+
+def require_direction(current_user: Utilisateur = Depends(get_current_user)) -> Utilisateur:
+    """YAM Direction : rôle Direction en rôle principal ou cumulé. Les autres routes de YAM restent fermées à la Direction
+    (ROLES_AGENT) : elle n'interroge jamais les avis un par un, seulement les chiffres agrégés."""
+    roles = {current_user.role, getattr(current_user, "role_secondaire", None)}
+    if UserRole.DIRECTION not in roles:
+        logger.warning("Accès YAM Direction refusé : rôle %s (utilisateur %s)", current_user.role.value, current_user.id)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MESSAGE_YAM_DIRECTION)
+    return current_user
+
+
+def jeton_brut(request: Request, auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme)) -> str:
+    """Le jeton présenté par l'appelant (même lecture que get_current_user), pour le transmettre à l'API principale."""
+    return auth_header.credentials if auth_header else (request.cookies.get("access_token") or "")
