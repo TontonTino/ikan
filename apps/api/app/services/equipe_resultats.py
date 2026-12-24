@@ -22,7 +22,7 @@ from app.models.equipe import EquipeReponse, EquipeUnite
 from app.models.feedback import Feedback
 from app.models.qr_code import QRCode
 from app.services.equipe_anonymat import SEUIL_ANONYMAT
-from app.services.equipe_questionnaire import QUESTIONS_COMMUNES, QUESTIONS_METIER
+from app.services.equipe_questionnaire import LIBELLES_METIERS, QUESTIONS_COMMUNES, QUESTIONS_METIER
 
 NB_MOIS = 6
 MIN_AVIS_CLIENTS = 5
@@ -67,6 +67,26 @@ def _moral(reponses) -> float:
 
 def _arrondi(v):
     return None if v is None else round(v, 2)
+
+
+def _metiers_visibles(reponses: list) -> dict:
+    """Réponses rangées par métier, réduites aux métiers affichables. Le total (toutes les réponses) est affiché ailleurs avec ses
+    questions communes : un métier n'est montré que si la part des métiers masqués est nulle ou atteint elle-même le seuil, sinon
+    « total - métiers affichés » révélerait un petit groupe (voir `choisir_visibles`)."""
+    par_metier = defaultdict(list)
+    for r in reponses:
+        par_metier[r.metier].append(r)
+    visibles = choisir_visibles(len(reponses), {m: len(rep) for m, rep in par_metier.items()})
+    return {m: rep for m, rep in par_metier.items() if m in visibles}
+
+
+def _themes_par_metier(du_mois: list) -> list:
+    themes = []
+    for metier, rep in _metiers_visibles(du_mois).items():
+        questions = QUESTIONS_COMMUNES + QUESTIONS_METIER.get(metier, [])
+        scores = [{"theme": q["theme"], "score": _arrondi(mean(getattr(r, q["cle"]) for r in rep))} for q in questions]
+        themes.append({"metier": metier, "reponses": len(rep), "scores": sorted(scores, key=lambda s: s["score"])})
+    return themes
 
 
 class _Donnees:
@@ -167,16 +187,7 @@ def vue_ensemble(db: Session, organisation_id: UUID, reference: date | None = No
         serie_org.append(_arrondi(_moral(rep)) if len(rep) >= SEUIL_ANONYMAT else None)
 
     # Thèmes par métier, sur le mois courant, seulement si le métier atteint le seuil.
-    themes = []
-    par_metier = defaultdict(list)
-    for r in du_mois:
-        par_metier[r.metier].append(r)
-    for metier, rep in par_metier.items():
-        if len(rep) < SEUIL_ANONYMAT:
-            continue
-        questions = QUESTIONS_COMMUNES + QUESTIONS_METIER.get(metier, [])
-        scores = [{"theme": q["theme"], "score": _arrondi(mean(getattr(r, q["cle"]) for r in rep))} for q in questions]
-        themes.append({"metier": metier, "reponses": len(rep), "scores": sorted(scores, key=lambda s: s["score"])})
+    themes = _themes_par_metier(du_mois)
 
     # eNPS sur les 3 derniers mois.
     notes = [r.enps for r in d.fenetre if r.enps is not None and _cle_mois(r.semaine) in d.mois[-3:]]
@@ -235,16 +246,7 @@ def _reduire_au_perimetre(d: _Donnees, vue: dict, visibilites: dict, ids: set) -
     enps = None
     if len(notes) >= SEUIL_ANONYMAT:
         enps = round(100 * (sum(n >= 9 for n in notes) - sum(n <= 6 for n in notes)) / len(notes))
-    par_metier = defaultdict(list)
-    for r in du_mois:
-        par_metier[r.metier].append(r)
-    themes = []
-    for metier, rep in par_metier.items():
-        if len(rep) < SEUIL_ANONYMAT:
-            continue
-        questions = QUESTIONS_COMMUNES + QUESTIONS_METIER.get(metier, [])
-        scores = [{"theme": q["theme"], "score": _arrondi(mean(getattr(r, q["cle"]) for r in rep))} for q in questions]
-        themes.append({"metier": metier, "reponses": len(rep), "scores": sorted(scores, key=lambda s: s["score"])})
+    themes = _themes_par_metier(du_mois)
     return {
         **vue,
         "perimetre": "unites",
@@ -320,3 +322,87 @@ def croisement(db: Session, organisation_id: UUID, reference: date | None = None
             "employes": employes, "clients": clients,
         })
     return {"seuil": SEUIL_ANONYMAT, "mois": [{"cle": m, "libelle": libelle_mois(m)} for m in d.mois], "unites": resultat}
+
+
+def _repartition(valeurs: list[int]) -> dict:
+    """Part des réponses favorables (4-5), neutres (3) et défavorables (1-2), en pourcentages entiers dont la somme fait 100."""
+    n = len(valeurs)
+    brut = {"favorable": sum(v >= 4 for v in valeurs), "neutre": sum(v == 3 for v in valeurs), "defavorable": sum(v <= 2 for v in valeurs)}
+    parts = {k: 100 * v / n for k, v in brut.items()}
+    arrondies = {k: int(v) for k, v in parts.items()}
+    # Méthode du plus fort reste : le total affiché fait toujours exactement 100.
+    for k in sorted(parts, key=lambda k: parts[k] - arrondies[k], reverse=True)[:100 - sum(arrondies.values())]:
+        arrondies[k] += 1
+    return arrondies
+
+
+def _question(q: dict, pools: list[list], mois_courant_pool: list) -> dict:
+    """Une question : moyenne par mois (None sous le seuil), score du mois, écart au mois précédent, répartition du mois."""
+    serie = [_arrondi(mean(getattr(r, q["cle"]) for r in pool)) if len(pool) >= SEUIL_ANONYMAT else None for pool in pools]
+    courant, precedent = serie[-1], serie[-2]
+    return {
+        "cle": q["cle"], "theme": q["theme"], "texte": q["texte"],
+        "serie": serie,
+        "score": courant,
+        "ecart": _arrondi(courant - precedent) if courant is not None and precedent is not None else None,
+        "repartition": _repartition([getattr(r, q["cle"]) for r in mois_courant_pool])
+        if len(mois_courant_pool) >= SEUIL_ANONYMAT else None,
+    }
+
+
+def resultats_par_question(db: Session, organisation_id: UUID, reference: date | None = None, perimetre: set | None = None,
+                           unite_id: UUID | None = None) -> dict:
+    """RH-07 : chaque question du baromètre, son évolution sur six mois et la répartition des réponses du mois.
+
+    Périmètre des réponses prises en compte, mois par mois :
+     - toute l'organisation (RH) ; ou les seules unités VISIBLES d'un chef d'unité (`perimetre`), comme `_reduire_au_perimetre` ;
+     - ou une seule unité racine (`unite_id`), seulement les mois où l'organisation l'affiche (seuil et anti-soustraction).
+    Les questions communes (q1-q3) portent sur toutes les réponses du périmètre ; les questions métier (q4-q6) sur chaque métier
+    affichable, choisi avec la même règle anti-soustraction que les thèmes. Rien n'est calculé sous le seuil."""
+    d = _Donnees(db, organisation_id, reference)
+    visibilites = {m: d.visibilite(m) for m in d.mois}
+    ids_perimetre = None if perimetre is None else {str(i) for i in perimetre}
+
+    unite = None
+    if unite_id is not None:
+        unite = d.par_id.get(unite_id)
+        if unite is None or unite.parent_id is not None or (ids_perimetre is not None and str(unite.id) not in ids_perimetre):
+            raise LookupError("unité inconnue")
+
+    def pool(m: str) -> list:
+        racines_visibles = visibilites[m][0]
+        if unite is not None:
+            return d.reponses(unite, m) if unite.id in racines_visibles else []
+        if ids_perimetre is not None:
+            return [r for u in d.racines if str(u.id) in ids_perimetre and u.id in racines_visibles for r in d.reponses(u, m)]
+        return d.toutes_du_mois(m)
+
+    pools = [pool(m) for m in d.mois]
+    courant = pools[-1]
+    total_visible = len(courant) >= SEUIL_ANONYMAT
+
+    # Métiers affichés au mois courant ; leurs séries mensuelles suivent la même règle, mois par mois.
+    metiers_par_mois = [_metiers_visibles(p) for p in pools]
+    metiers = []
+    for metier in QUESTIONS_METIER:
+        rep_courant = metiers_par_mois[-1].get(metier)
+        if not rep_courant:
+            continue
+        pools_metier = [mm.get(metier, []) for mm in metiers_par_mois]
+        metiers.append({
+            "metier": metier,
+            "libelle": LIBELLES_METIERS.get(metier, metier),
+            "reponses": len(rep_courant),
+            "questions": [_question(q, pools_metier, rep_courant) for q in QUESTIONS_METIER[metier]],
+        })
+
+    return {
+        "seuil": SEUIL_ANONYMAT,
+        "perimetre": "unite" if unite is not None else ("unites" if ids_perimetre is not None else "organisation"),
+        "unite": {"id": str(unite.id), "nom": unite.nom} if unite is not None else None,
+        "mois": [{"cle": m, "libelle": libelle_mois(m)} for m in d.mois],
+        "mois_courant": libelle_mois(d.mois[-1]),
+        "reponses": len(courant) if total_visible else None,
+        "communes": [_question(q, pools, courant) for q in QUESTIONS_COMMUNES] if total_visible else [],
+        "metiers": metiers if total_visible else [],
+    }

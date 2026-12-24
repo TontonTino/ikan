@@ -37,7 +37,7 @@ from app.services.comptes import normaliser_email
 from app.models.utilisateur import Utilisateur
 from app.services.equipe_anonymat import SEUIL_ANONYMAT, masquer_texte, semaine_de, theme_du_texte
 from app.services.equipe_questionnaire import THEMES_IDEES, questionnaire_public
-from app.services.equipe_resultats import croisement, vue_ensemble
+from app.services.equipe_resultats import croisement, resultats_par_question, vue_ensemble
 
 router = APIRouter()
 rh = RequireRole(UserRole.RH)
@@ -145,6 +145,16 @@ def perimetre_de(db: Session, user: Utilisateur) -> set | None:
 @router.get("/vue-ensemble")
 def lire_vue_ensemble(user: Utilisateur = Depends(lecteurs), db: Session = Depends(get_db)):
     return vue_ensemble(db, user.organisation_id, perimetre=perimetre_de(db, user))
+
+
+@router.get("/questions")
+def lire_questions(unite_id: UUID | None = None, user: Utilisateur = Depends(rh_ou_chef), db: Session = Depends(get_db)):
+    """RH-07 : résultats question par question et leur évolution, au même seuil d'anonymat que la vue d'ensemble.
+    Le chef d'unité ne voit que ses unités ; une unité hors de son périmètre répond 404, comme une unité inconnue."""
+    try:
+        return resultats_par_question(db, user.organisation_id, perimetre=perimetre_de(db, user), unite_id=unite_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Équipe introuvable.")
 
 
 @router.get("/croisement")

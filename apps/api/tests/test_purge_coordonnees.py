@@ -330,6 +330,9 @@ def _script():
 def test_script_simulation_par_defaut_et_effacement_avec_executer(base, scenario, monkeypatch, capsys, arguments, efface):
     script = _script()
     monkeypatch.setattr(script, "SessionLocal", base.fabrique)
+    # Horloge figée sur celle du scénario : sans cela, la demande « bientôt échue » le devient pour de vrai au fil des jours.
+    monkeypatch.setattr(script, "purger_coordonnees",
+                        lambda db, mode: purge.purger_coordonnees(db, mode=mode, maintenant=MAINTENANT))
     monkeypatch.setattr("sys.argv", ["purger_coordonnees.py", *arguments])
     assert script.main() == 0
     sortie = capsys.readouterr().out

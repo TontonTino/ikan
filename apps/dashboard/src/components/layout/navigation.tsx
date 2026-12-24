@@ -74,6 +74,7 @@ export const ROUTE_ROLES: Record<string, UserRole[]> = {
   // Mode Équipe (écoute anonyme des employés) : RH pour toute l'organisation, chef d'unité pour ses unités.
   '/equipe': EQUIPES,
   '/equipe/ecoute': EQUIPES,
+  '/equipe/questions': ['rh', 'chef_unite'],
   '/equipe/equipes': EQUIPES,
   '/equipe/chefs': ['rh'],
   // Direction : le tableau du dirigeant et le croisement clients × équipes.
@@ -164,6 +165,7 @@ export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
       title: 'ÉQUIPES',
       items: [
         { path: '/equipe', label: 'Écoute des équipes', icon: <UsersIcon size={18} /> },
+        { path: '/equipe/questions', label: 'Question par question', icon: <BarChartIcon size={18} /> },
         { path: '/equipe/ecoute', label: 'Idées et actions', icon: <LightbulbIcon size={18} /> },
       ],
     },
@@ -180,6 +182,7 @@ export const ROLE_NAV_SECTIONS: Record<UserRole, NavSection[]> = {
       title: 'MON ÉQUIPE',
       items: [
         { path: '/equipe', label: 'Écoute de mon équipe', icon: <UsersIcon size={18} /> },
+        { path: '/equipe/questions', label: 'Question par question', icon: <BarChartIcon size={18} /> },
         { path: '/equipe/ecoute', label: 'Plan d’action', icon: <TargetIcon size={18} /> },
         { path: '/equipe/equipes', label: 'Affiches QR', icon: <LayoutGridIcon size={18} /> },
       ],

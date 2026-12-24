@@ -125,3 +125,25 @@ export interface EquipeChef {
   agence: string | null;
   unites: { id: string; nom: string }[];
 }
+
+/** RH-07 : une question du baromètre, agrégée par le serveur (rien sous le seuil d'anonymat). */
+export interface EquipeQuestionResultat {
+  cle: string;
+  theme: string;
+  texte: string;
+  serie: (number | null)[];
+  score: number | null;
+  ecart: number | null;
+  repartition: { favorable: number; neutre: number; defavorable: number } | null;
+}
+
+export interface EquipeQuestions {
+  seuil: number;
+  perimetre: 'organisation' | 'unites' | 'unite';
+  unite: { id: string; nom: string } | null;
+  mois: EquipeMois[];
+  mois_courant: string;
+  reponses: number | null;
+  communes: EquipeQuestionResultat[];
+  metiers: { metier: EquipeMetier; libelle: string; reponses: number; questions: EquipeQuestionResultat[] }[];
+}

@@ -146,6 +146,7 @@ MATRICE: dict[tuple[str, str], object] = {
     ("POST", f"{V1}/equipe/public/{{code_unite}}/idees"): P,
     # RH : toute l'organisation ; chef d'unité : ses unités, sans idées ni commentaires ; direction : agrégats et croisement.
     ("GET", f"{V1}/equipe/vue-ensemble"): frozenset({RH, CH, DG}), ("GET", f"{V1}/equipe/croisement"): DG_,
+    ("GET", f"{V1}/equipe/questions"): frozenset({RH, CH}),
     ("GET", f"{V1}/equipe/unites"): RHCH, ("GET", f"{V1}/equipe/agences"): RH_,
     ("GET", f"{V1}/equipe/idees"): RH_, ("GET", f"{V1}/equipe/actions"): RHCH, ("POST", f"{V1}/equipe/actions"): RHCH,
     ("PATCH", f"{V1}/equipe/actions/{{equipe_action_id}}"): RHCH,
