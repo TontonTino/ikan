@@ -182,7 +182,12 @@ def test_suppression_refusee_hors_perimetre_sans_rien_ecrire(ctx, acteur, qr, at
     r = client.delete(f"{V1}/{ids[qr]}", headers=entetes(ids, acteur))
     assert r.status_code == attendu, r.text
     assert compter(Session, QRCode) == avant
-    assert compter(Session, JournalAudit) == 0
+    # Seule trace permise : l'accès refusé lui-même (SD-10, 403 d'un compte connecté) ; aucune suppression journalisée.
+    db = Session()
+    try:
+        assert db.query(JournalAudit).filter(JournalAudit.action != "acces.refuse").count() == 0
+    finally:
+        db.close()
 
 
 def test_qr_code_inconnu_404(ctx):

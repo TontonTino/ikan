@@ -28,6 +28,8 @@ export const LIBELLES_ACTION: Record<string, string> = {
   'alerte_episode.pris_en_charge': 'Alerte de seuil prise en charge',
   'donnees.purge_simulee': 'Purge des coordonnées simulée (rien effacé)',
   'donnees.coordonnees_effacees': 'Coordonnées de clients effacées (durée de conservation écoulée)',
+  'acces.refuse': 'Accès refusé',
+  'securite.refus_repetes': 'Alerte : accès refusés répétés sur un compte',
 };
 
 export const LIBELLES_RESULTAT: Record<string, string> = { succes: 'Réussie', refus: 'Refusée' };
@@ -45,6 +47,7 @@ export const LIBELLES_CIBLE: Record<string, string> = {
   qr_code: 'QR code',
   alerte_episode: 'Alerte de seuil',
   parametres: 'Paramètres',
+  route: 'Page ou action',
 };
 
 export const libelleAction = (code: string): string => LIBELLES_ACTION[code] ?? 'Action non répertoriée';
@@ -54,6 +57,9 @@ export const libelleCible = (code: string | null | undefined): string => (code ?
 
 /** Résumé lisible des champs modifiés (details.champs) ; jamais le JSON brut. */
 export function resumeDetails(details: Record<string, unknown> | null | undefined): string {
+  if (details && typeof details.refus === 'number' && typeof details.minutes === 'number') {
+    return `${details.refus} refus en ${details.minutes} minutes`;
+  }
   const champs = details && Array.isArray(details.champs) ? details.champs.filter((c): c is string => typeof c === 'string') : [];
   return champs.length ? `Champs : ${champs.join(', ')}` : '';
 }

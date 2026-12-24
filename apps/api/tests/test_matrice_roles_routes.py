@@ -317,9 +317,12 @@ def construire_contexte(monkeypatch=None):
 
 
 def photo(moteur):
+    """État de toutes les tables, SAUF le journal d'audit : y écrire la trace d'un refus (SD-10) est le comportement attendu."""
     resultat = {}
     with moteur.connect() as c:
         for table in Base.metadata.tables.values():
+            if table.name == "journal_audit":
+                continue
             try:
                 resultat[table.name] = sorted(str(tuple(ligne)) for ligne in c.execute(select(table)))
             except Exception:  # noqa: BLE001
