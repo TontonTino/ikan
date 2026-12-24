@@ -139,7 +139,7 @@ export default function DashboardLayout() {
   const collapsed = compactNavigation && isDesktop;
   const hamburgerRef = useRef<HTMLButtonElement>(null);
   // YAM : CX Manager et Agency Manager uniquement (l'Admin n'est jamais proposé, même si l'API le refuse aussi).
-  const canUseYam = user?.role === 'cx_manager' || user?.role === 'agency_manager';
+  const canUseYam = user?.role === 'cx_manager' || user?.role === 'agency_manager' || user?.role === 'direction' || user?.role_secondaire === 'direction';
 
   // La sidebar mobile (tiroir) se ferme dès qu'on change de page — couvre le
   // clic sur un lien de nav sans avoir besoin d'un handler par lien.

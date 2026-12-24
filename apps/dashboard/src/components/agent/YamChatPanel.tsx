@@ -12,6 +12,13 @@ import { PERIODE_JOURS } from '../../services/agent';
 
 export const YAM_PANEL_ID = 'yam-chat-panel';
 
+// Questions de la Direction : précises, sur les chiffres agrégés du mois (DG-04).
+const SUGGESTIONS_DIRECTION = [
+  'Quelle zone demande le plus d’attention ?',
+  'Pourquoi la satisfaction baisse-t-elle ?',
+  'Les actions engagées avancent-elles ?',
+];
+
 const SUGGESTIONS = [
   'Y a-t-il des alertes critiques ?',
   'Quels sont les problèmes récurrents ?',
@@ -62,18 +69,21 @@ interface Props {
  * reste monté même fermé pour conserver la conversation entre deux ouvertures.
  */
 export default function YamChatPanel({ open, onClose }: Props) {
-  const { messages, loading, send, retry, reset } = useYamChat();
+  const user = useAuthStore((s) => s.user);
+  const estDirection = user?.role === 'direction' || user?.role_secondaire === 'direction';
+  const { messages, loading, send, retry, reset } = useYamChat({ direction: estDirection });
+  const suggestions = estDirection ? SUGGESTIONS_DIRECTION : SUGGESTIONS;
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const prefill = useYamStore((s) => s.prefill);
-  const user = useAuthStore((s) => s.user);
 
   // Périmètre réellement appliqué par l'agent : un responsable d'agence est limité à son agence (côté serveur),
   // un CX Manager voit toutes les agences de son organisation. L'utilisateur le voit ici, sans avoir à le deviner.
-  const perimetre =
-    user?.role === 'agency_manager'
+  const perimetre = estDirection
+    ? 'Toute votre organisation · chiffres agrégés et anonymes'
+    : user?.role === 'agency_manager'
       ? `Votre agence${user.agence_nom ? ` : ${user.agence_nom}` : ''}`
       : 'Toutes les agences de votre organisation';
 
@@ -189,7 +199,7 @@ export default function YamChatPanel({ open, onClose }: Props) {
       </header>
 
       <p className="yam-scope">
-        <strong>Périmètre :</strong> {perimetre} · {PERIODE_JOURS} derniers jours
+        <strong>Périmètre :</strong> {perimetre}{estDirection ? ' · mois en cours et six derniers mois' : ` · ${PERIODE_JOURS} derniers jours`}
       </p>
 
       {/* Messages */}
@@ -203,12 +213,21 @@ export default function YamChatPanel({ open, onClose }: Props) {
           <YamAvatar size={28} />
           <div className="yam-bubble yam-bubble-assistant">
             <p className="yam-paragraph">
-              Bonjour, je suis <strong>YAM</strong>. Je peux analyser les avis de votre
-              périmètre : alertes, thèmes, problèmes récurrents, tendances et actions suggérées.
+              {estDirection ? (
+                <>
+                  Bonjour, je suis <strong>YAM</strong>. Posez-moi une question précise sur les chiffres du mois : satisfaction
+                  des clients, moral des équipes, zones, causes citées, actions. Je ne lis que des chiffres agrégés et anonymes.
+                </>
+              ) : (
+                <>
+                  Bonjour, je suis <strong>YAM</strong>. Je peux analyser les avis de votre
+                  périmètre : alertes, thèmes, problèmes récurrents, tendances et actions suggérées.
+                </>
+              )}
             </p>
             {messages.length === 0 && (
               <div className="yam-suggestions">
-                {SUGGESTIONS.map((s) => (
+                {suggestions.map((s) => (
                   <button
                     key={s}
                     type="button"
@@ -256,7 +275,7 @@ export default function YamChatPanel({ open, onClose }: Props) {
                 {m.intention === 'autre' && (
                   <div className="yam-suggestions">
                     <span className="yam-suggestions-title">Voici des questions que je comprends :</span>
-                    {SUGGESTIONS.map((s) => (
+                    {suggestions.map((s) => (
                       <button key={s} type="button" className="yam-chip" onClick={() => send(s)} disabled={loading}>
                         {s}
                       </button>

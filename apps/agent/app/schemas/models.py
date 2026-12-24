@@ -25,6 +25,12 @@ class AskRequest(BaseModel):
     conversation_id: Optional[UUID] = None
 
 
+class DirectionAskRequest(BaseModel):
+    """Question de la Direction à YAM : chaque question est indépendante (pas de mémoire en V1), 1 000 caractères au plus."""
+    question: str = Field(min_length=1, max_length=1000)
+    model_config = {"extra": "forbid"}
+
+
 class AskResponse(BaseModel):
     intention: str
     reponse: str

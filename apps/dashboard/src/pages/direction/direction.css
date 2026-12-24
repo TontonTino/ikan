@@ -69,3 +69,5 @@
   .dir-priorite dl div { grid-template-columns: 1fr; gap: 0; }
   .dir-synthese { padding: var(--space-4); }
 }
+.dir-priorite__pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.dir-priorite__pied .dir-priorite__chiffres { margin: 0; }

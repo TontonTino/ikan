@@ -22,7 +22,7 @@ export const MAX_QUESTION_LENGTH = 1000;
  * agent), attente. Aucune exception ne sort de ce hook : toute erreur devient
  * un message `error` dans la conversation.
  */
-export function useYamChat() {
+export function useYamChat({ direction = false }: { direction?: boolean } = {}) {
   const [messages, setMessages] = useState<YamMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const conversationId = useRef<string | null>(null);
@@ -50,7 +50,7 @@ export function useYamChat() {
       const gen = generation.current;
       setLoading(true);
       try {
-        const answer = await agentApi.ask(question, conversationId.current);
+        const answer = direction ? await agentApi.askDirection(question) : await agentApi.ask(question, conversationId.current);
         if (gen !== generation.current) return;
         conversationId.current = answer.conversation_id;
         if (typeof answer.reponse !== 'string' || !answer.reponse.trim()) {
@@ -72,7 +72,7 @@ export function useYamChat() {
         }
       }
     },
-    [push],
+    [push, direction],
   );
 
   const send = useCallback(

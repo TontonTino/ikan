@@ -324,12 +324,14 @@ def get_agent_token(current_user: Utilisateur = Depends(get_current_active_user)
     ici, session cookie à l'appui, un jeton d'accès qu'il garde UNIQUEMENT en
     mémoire et présente en Bearer à l'agent. Même format, même durée de vie
     (ACCESS_TOKEN_EXPIRE_MINUTES) et même contrôle d'organisation que le jeton
-    de session. Réservé aux rôles qui ont accès à YAM.
+    de session. Réservé aux rôles qui ont accès à YAM : CX Manager et Agency Manager (questions sur les avis), Direction
+    (questions sur les seuls chiffres agrégés, route /agent/direction/ask ; l'agent lui ferme toutes les autres routes).
     """
-    if current_user.role not in (UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER):
+    roles = {current_user.role, getattr(current_user, "role_secondaire", None)}
+    if not roles & {UserRole.CX_MANAGER, UserRole.AGENCY_MANAGER, UserRole.DIRECTION}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="L'assistant YAM est réservé aux CX Managers et Agency Managers.",
+            detail="L'assistant YAM est réservé aux CX Managers, aux Agency Managers et à la Direction.",
         )
     return AgentTokenResponse(
         access_token=create_access_token(subject=str(current_user.id)),

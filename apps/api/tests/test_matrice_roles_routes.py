@@ -73,7 +73,7 @@ MATRICE: dict[tuple[str, str], object] = {
     ("POST", f"{V1}/auth/login"): P, ("POST", f"{V1}/auth/logout"): P, ("POST", f"{V1}/auth/refresh"): P,
     ("GET", f"{V1}/auth/demo"): P, ("POST", f"{V1}/auth/demo"): P,   # démonstration publique : 404 hors démo
     ("GET", f"{V1}/auth/me"): TOUS, ("PATCH", f"{V1}/auth/me"): TOUS, ("POST", f"{V1}/auth/me/mot-de-passe"): TOUS,
-    ("GET", f"{V1}/auth/agent-token"): CA,
+    ("GET", f"{V1}/auth/agent-token"): frozenset({CX, AM, DG}),
     # --- Organisations ---
     ("GET", f"{V1}/organisations/moi/utilisation"): CX_, ("POST", f"{V1}/organisations/moi/upgrade-checkout"): CX_,
     ("GET", f"{V1}/organisations/"): AD_, ("POST", f"{V1}/organisations/"): AD_,

@@ -95,30 +95,35 @@ function toAgentError(err: unknown): AgentError {
   return new AgentError('server');
 }
 
+/** Envoie une requête à l'agent avec le jeton court ; un seul nouvel essai avec un jeton frais si le premier est refusé (401). */
+async function postAgent<T>(chemin: string, corps: unknown): Promise<T> {
+  const post = async (forceRefresh: boolean) => {
+    const token = await getAgentToken(forceRefresh);
+    return agentHttp.post<T>(chemin, corps, { headers: { Authorization: `Bearer ${token}` } });
+  };
+  try {
+    try {
+      return (await post(false)).data;
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        return (await post(true)).data;
+      }
+      throw err;
+    }
+  } catch (err) {
+    throw toAgentError(err);
+  }
+}
+
 export const agentApi = {
   /** Pose une question à YAM. Lève toujours une AgentError (jamais une erreur brute). */
-  async ask(question: string, conversationId?: string | null): Promise<AgentAnswer> {
-    const post = async (forceRefresh: boolean) => {
-      const token = await getAgentToken(forceRefresh);
-      return agentHttp.post<AgentAnswer>(
-        '/agent/ask',
-        { question, jours: PERIODE_JOURS, ...(conversationId ? { conversation_id: conversationId } : {}) },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-    };
-
-    try {
-      try {
-        return (await post(false)).data;
-      } catch (err) {
-        // Jeton expiré/rejeté : un seul nouvel essai avec un jeton frais.
-        if (axios.isAxiosError(err) && err.response?.status === 401) {
-          return (await post(true)).data;
-        }
-        throw err;
-      }
-    } catch (err) {
-      throw toAgentError(err);
-    }
+  ask(question: string, conversationId?: string | null): Promise<AgentAnswer> {
+    return postAgent<AgentAnswer>('/agent/ask', {
+      question, jours: PERIODE_JOURS, ...(conversationId ? { conversation_id: conversationId } : {}),
+    });
+  },
+  /** DG-04 : question de la Direction, sur les seuls chiffres agrégés (pas de mémoire : chaque question est indépendante). */
+  askDirection(question: string): Promise<AgentAnswer> {
+    return postAgent<AgentAnswer>('/agent/direction/ask', { question });
   },
 };

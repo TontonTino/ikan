@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { directionApi } from '../../services/api';
+import { useYamStore } from '../../stores/yamStore';
 import PageTitle from '../../components/ui/PageTitle';
 import Card from '../../components/ui/Card';
 import KpiCard from '../../components/ui/KpiCard';
@@ -63,6 +64,7 @@ function Progression({ libelle, fait, total, retard }: { libelle: string; fait: 
 
 export default function DirectionPage() {
   const navigate = useNavigate();
+  const demanderAYam = useYamStore((st) => st.ask);
   const { donnees: t, erreur, recharger } = useChargement(() => directionApi.tableau());
 
   if (erreur) {
@@ -149,7 +151,12 @@ export default function DirectionPage() {
                 <div><dt>Les employés évoquent</dt><dd>{p.cause_employes ?? 'Pas encore assez de commentaires'}</dd></div>
                 <div><dt>Les clients évoquent</dt><dd>{p.cause_clients ?? 'Pas encore assez d’avis analysés'}</dd></div>
               </dl>
-              <p className="dir-priorite__chiffres">Moral {note(p.moral)} · Satisfaction {note(p.satisfaction)}</p>
+              <footer className="dir-priorite__pied">
+                <p className="dir-priorite__chiffres">Moral {note(p.moral)} · Satisfaction {note(p.satisfaction)}</p>
+                <Button size="sm" variant="ghost" onClick={() => demanderAYam(`Pourquoi la zone « ${p.nom} » demande-t-elle de l’attention ce mois-ci ?`)}>
+                  Demander à YAM pourquoi
+                </Button>
+              </footer>
             </article>
           ))}
         </Card>
