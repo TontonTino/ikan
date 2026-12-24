@@ -56,6 +56,10 @@ ALERTE_EPISODE_TERMINE = "alerte_episode.termine"                          # év
 PURGE_SIMULEE = "donnees.purge_simulee"                                    # mode simulation : ce qui SERAIT effacé, rien n'est modifié
 COORDONNEES_EFFACEES = "donnees.coordonnees_effacees"                      # mode réel : un lot de coordonnées effacées
 
+# Purge des textes libres échus (app/services/purge_textes.py) : acteur « système », des nombres seulement.
+TEXTES_PURGE_SIMULEE = "donnees.purge_textes_simulee"
+TEXTES_EFFACES = "donnees.textes_effaces"
+
 # Accès refusés (SD-10) : un compte CONNECTÉ reçoit un 403 (route hors de son rôle, objet d'une autre organisation…).
 ACCES_REFUSE = "acces.refuse"
 REFUS_REPETES = "securite.refus_repetes"                                   # alerte : SEUIL_REFUS refus en FENETRE_REFUS pour un même compte
@@ -64,7 +68,8 @@ CODES_ACTION = (
     ORGANISATION_CREEE, ORGANISATION_MODIFIEE, ORGANISATION_DESACTIVEE, ORGANISATION_REACTIVEE, FORFAIT_MODIFIE, COMPTE_CREE, COMPTE_MODIFIE,
     COMPTE_SUSPENDU, COMPTE_ADMIN_CREE, COMPTE_MOT_DE_PASSE_REINITIALISE, COMPTE_MOT_DE_PASSE_MODIFIE, AGENCE_CREEE, AGENCE_MODIFIEE, AGENCE_SUPPRIMEE, QR_SUPPRIME, PARAMETRES_MODIFIES,
     REFUS_DERNIER_ADMIN, CONNEXION_ECHOUEE, CONNEXION_LIMITEE, ALERTE_EPISODE_OUVERT, ALERTE_EPISODE_TERMINE,
-    ALERTE_EPISODE_PRIS_EN_CHARGE, PURGE_SIMULEE, COORDONNEES_EFFACEES, ACCES_REFUSE, REFUS_REPETES,
+    ALERTE_EPISODE_PRIS_EN_CHARGE, PURGE_SIMULEE, COORDONNEES_EFFACEES, ACCES_REFUSE, REFUS_REPETES, TEXTES_PURGE_SIMULEE,
+    TEXTES_EFFACES,
 )
 
 ROLE_ANONYME = "anonyme"

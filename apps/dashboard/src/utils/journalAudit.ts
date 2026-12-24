@@ -28,6 +28,8 @@ export const LIBELLES_ACTION: Record<string, string> = {
   'alerte_episode.pris_en_charge': 'Alerte de seuil prise en charge',
   'donnees.purge_simulee': 'Purge des coordonnées simulée (rien effacé)',
   'donnees.coordonnees_effacees': 'Coordonnées de clients effacées (durée de conservation écoulée)',
+  'donnees.purge_textes_simulee': 'Effacement des textes échus simulé (rien effacé)',
+  'donnees.textes_effaces': 'Textes libres effacés (durée de conservation écoulée, chiffres conservés)',
   'acces.refuse': 'Accès refusé',
   'securite.refus_repetes': 'Alerte : accès refusés répétés sur un compte',
 };
@@ -59,6 +61,15 @@ export const libelleCible = (code: string | null | undefined): string => (code ?
 export function resumeDetails(details: Record<string, unknown> | null | undefined): string {
   if (details && typeof details.refus === 'number' && typeof details.minutes === 'number') {
     return `${details.refus} refus en ${details.minutes} minutes`;
+  }
+  // Purge des textes échus (SD-06) : des nombres par catégorie, jamais un texte.
+  const CATEGORIES_TEXTES: [string, string][] = [
+    ['clients', 'commentaire(s) d’avis'], ['suggestions', 'suggestion(s)'], ['equipe_reponses', 'commentaire(s) d’employés'], ['equipe_idees', 'idée(s)'],
+  ];
+  if (details && CATEGORIES_TEXTES.some(([cle]) => typeof details[cle] === 'number')) {
+    const parts = CATEGORIES_TEXTES.filter(([cle]) => typeof details[cle] === 'number' && (details[cle] as number) > 0)
+      .map(([cle, libelle]) => `${details[cle]} ${libelle}`);
+    return parts.length ? parts.join(', ') : 'Aucun texte échu';
   }
   const champs = details && Array.isArray(details.champs) ? details.champs.filter((c): c is string => typeof c === 'string') : [];
   return champs.length ? `Champs : ${champs.join(', ')}` : '';

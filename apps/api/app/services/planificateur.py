@@ -44,6 +44,14 @@ def _purge_coordonnees() -> tuple[Callable[..., Any], Any]:
     return executer_purge_planifiee, CronTrigger(hour=2, minute=0)
 
 
+def _purge_textes() -> tuple[Callable[..., Any], Any]:
+    from apscheduler.triggers.cron import CronTrigger
+
+    from app.services.purge_textes import executer_purge_textes_planifiee
+
+    return executer_purge_textes_planifiee, CronTrigger(hour=2, minute=30)
+
+
 def _degradation_paiement_echoue() -> tuple[Callable[..., Any], Any]:
     from apscheduler.triggers.cron import CronTrigger
 
@@ -72,6 +80,9 @@ TACHES: tuple[TachePlanifiee, ...] = (
     # Promesse faite au client (« conservé N mois ») : simulation par défaut, effacement si PURGE_MODE=reelle.
     TachePlanifiee("purge_coordonnees", "purge des coordonnées échues des demandes de contact, tous les jours à 2 h (UTC)",
                    _purge_coordonnees, {"replace_existing": True, "max_instances": 1, "coalesce": True}),
+    # SD-06 : textes libres échus (avis, suggestions, mode Équipe) effacés, chiffres conservés ; même réglage PURGE_MODE.
+    TachePlanifiee("purge_textes", "effacement des textes libres échus, chiffres conservés, tous les jours à 2 h 30 (UTC)",
+                   _purge_textes, {"replace_existing": True, "max_instances": 1, "coalesce": True}),
     TachePlanifiee(
         "degradation_paiement_echoue", "dégradation des forfaits en échec de paiement, tous les jours à 3 h (UTC)", _degradation_paiement_echoue
     ),
