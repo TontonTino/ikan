@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import MentionIndicatif from '../../components/common/MentionIndicatif';
 import { statisticsApi } from '../../services/api';
 import type { StatsAgenceResponse } from '../../types';
 import PageHeader from '../../components/ui/PageHeader';
@@ -206,6 +207,7 @@ export default function StatsAgencyView() {
                 <StatsSectionCard
                   title="Ton des avis"
                   subtitle="Ton détecté automatiquement à partir du commentaire (ou de la note si l’avis n’a pas de commentaire)"
+                  action={<MentionIndicatif />}
                 >
                   <SentimentDonutChart data={data.sentiments} height={240} />
                 </StatsSectionCard>

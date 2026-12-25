@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Any, Callable, Optional
+
+import requests
 
 from app.agent import (
     calculs,
@@ -15,7 +17,7 @@ from app.agent.minimisation import pour_llm
 from app.config.settings import settings
 from app.models.enums import UserRole
 from app.providers import llm_provider
-from app.providers.llm_provider import LLMEmptyResponseError
+from app.providers.llm_provider import LLMEmptyResponseError, LLMProviderError
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +147,9 @@ def _consigne_de_correction(problemes: dict[str, list[str]]) -> str:
     return "\n".join(lignes)
 
 
+AVERTISSEMENT_MODE_REDUIT = "mode_reduit"
+
+
 def _generer(
     system_prompt: str,
     user_prompt: str,
@@ -152,6 +157,7 @@ def _generer(
     max_tokens: int,
     sources: tuple[Any, ...] = (),
     justification_requise: bool = False,
+    repli: Optional[Callable[[], str]] = None,
 ) -> tuple[str, bool, list[str]]:
     """
     Génère une réponse fiable : (texte, tronquee, avertissements).
@@ -165,9 +171,17 @@ def _generer(
       reposer sur un constat. Ces contrôles ne garantissent pas la véracité de toutes les phrases.
     """
     budget = max(max_tokens, settings.LLM_MAX_TOKENS_REPONSE)
-    texte = llm_provider.generate_text(system_prompt, user_prompt, messages_history=messages, max_tokens=budget)
-    if not str(texte).strip():
-        raise LLMEmptyResponseError("Le LLM n'a renvoyé aucun texte, même après un nouvel essai.")
+    try:
+        texte = llm_provider.generate_text(system_prompt, user_prompt, messages_history=messages, max_tokens=budget)
+        if not str(texte).strip():
+            raise LLMEmptyResponseError("Le LLM n'a renvoyé aucun texte, même après un nouvel essai.")
+    except (LLMProviderError, requests.RequestException) as exc:
+        # Indépendance vis-à-vis du fournisseur : avec un repli (mode réduit, app/agent/mode_reduit.py), YAM répond avec les
+        # chiffres calculés par le code au lieu d'une erreur. Sans repli, l'erreur remonte comme avant.
+        if repli is None:
+            raise
+        logger.warning("Mode réduit : modèle de langage indisponible (%s), réponse rédigée par le code.", type(exc).__name__)
+        return repli(), False, [AVERTISSEMENT_MODE_REDUIT]
     tronquee = bool(getattr(texte, "tronquee", False))
 
     historique = _textes_des_messages(messages)
@@ -181,9 +195,14 @@ def _generer(
             {"role": "user", "content": correction},
         ]
         logger.warning("Contrôles de cohérence échoués (%s) — relance de correction.", ", ".join(problemes))
-        nouveau = llm_provider.generate_text(
-            system_prompt, correction, messages_history=messages_correction, max_tokens=budget
-        )
+        try:
+            nouveau = llm_provider.generate_text(
+                system_prompt, correction, messages_history=messages_correction, max_tokens=budget
+            )
+        except (LLMProviderError, requests.RequestException):
+            # Panne pendant la correction : la première réponse est gardée, ses problèmes restent SIGNALÉS ci-dessous.
+            logger.warning("Relance de correction impossible (modèle indisponible) : première réponse conservée et signalée.")
+            nouveau = ""
         if str(nouveau).strip():
             texte = nouveau
             tronquee = bool(getattr(nouveau, "tronquee", False))

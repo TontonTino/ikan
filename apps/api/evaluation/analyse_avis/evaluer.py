@@ -8,6 +8,8 @@ touche à aucune base ; il ne fait que mesurer.
   cd apps/api
   python -m evaluation.analyse_avis.evaluer                 # rapport Markdown sur la sortie standard
   python -m evaluation.analyse_avis.evaluer --erreurs 0     # métriques seules
+  python -m evaluation.analyse_avis.evaluer --jeu consensus.csv --source reels --consigner
+                                                            # mesure officielle (IA-08), voir app/services/ai/fiabilite.py
 
 Périmètre : avis AVEC commentaire. Sans texte, le pipeline déduit le sentiment de la seule note : il n'y a rien à
 mesurer côté compréhension du texte.
@@ -16,6 +18,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+from datetime import date
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -23,6 +27,9 @@ from pathlib import Path
 
 from app.models.enums import SentimentType
 from app.services.ai.classification_service import compute_criticite
+from app.services.ai.fiabilite import (
+    AVIS_MINIMUM, CIBLE_SENTIMENT, FICHIER_MESURE, SOURCE_REELS, SOURCE_SYNTHETIQUE, evaluer_fiabilite,
+)
 from app.services.ai.sentiment import analyser_sentiment
 
 JEU_PAR_DEFAUT = Path(__file__).with_name("jeu_evaluation.csv")
@@ -191,12 +198,44 @@ def rapport_markdown(predictions: Sequence[Prediction], nb_erreurs: int = 15) ->
     return "\n".join(lignes) + "\n"
 
 
+def mesure(predictions: Sequence[Prediction], source: str, date_mesure: str) -> dict:
+    """Nombres agrégés consignés (IA-08) : aucun texte d'avis, aucun identifiant."""
+    return {
+        "date": date_mesure, "source": source, "avis": len(predictions),
+        "exactitude_sentiment": round(exactitude(predictions, "sentiment"), 4),
+        "exactitude_criticite": round(exactitude(predictions, "criticite"), 4),
+        "cible_sentiment": CIBLE_SENTIMENT,
+    }
+
+
+def verdict_markdown(m: dict) -> str:
+    """Comparaison à la cible de la MOA, et ce qu'elle autorise à afficher dans IKAN AI."""
+    f = evaluer_fiabilite(m)
+    atteinte = "atteinte" if m["exactitude_sentiment"] >= CIBLE_SENTIMENT else "NON atteinte"
+    return (f"\n## Cible de la MOA (IA-08)\n\nAu moins {round(CIBLE_SENTIMENT * 100)} % de sentiments corrects, sur au moins {AVIS_MINIMUM} "
+            f"vrais avis annotés : **{atteinte}** sur ce jeu ({_pct(m['exactitude_sentiment'])}, {m['avis']} avis, source « {m['source']} »).\n"
+            f"Affichage dans IKAN AI si cette mesure était consignée : **{f.statut}** — {f.raison}\n")
+
+
 def main(arguments: Sequence[str] | None = None) -> None:
     parseur = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parseur.add_argument("--jeu", type=Path, default=JEU_PAR_DEFAUT, help="fichier CSV étiqueté")
     parseur.add_argument("--erreurs", type=int, default=15, help="nombre d'erreurs listées (0 pour aucune)")
+    parseur.add_argument("--source", choices=(SOURCE_SYNTHETIQUE, SOURCE_REELS), default=None,
+                         help="origine du jeu : « reels » pour de vrais avis annotés par deux personnes (par défaut : synthetique "
+                              "pour le jeu fourni, sinon obligatoire avec --consigner)")
+    parseur.add_argument("--consigner", action="store_true",
+                         help=f"écrit la mesure officielle dans {FICHIER_MESURE.name} (nombres seulement), lue par l'API")
     options = parseur.parse_args(arguments)
-    print(rapport_markdown([predire(a) for a in charger_jeu(options.jeu)], options.erreurs))
+    source = options.source or (SOURCE_SYNTHETIQUE if options.jeu == JEU_PAR_DEFAUT else None)
+    if options.consigner and source is None:
+        parseur.error("précisez --source reels (vrais avis annotés) ou --source synthetique")
+    predictions = [predire(a) for a in charger_jeu(options.jeu)]
+    m = mesure(predictions, source or "inconnue", date.today().isoformat())
+    print(rapport_markdown(predictions, options.erreurs) + verdict_markdown(m))
+    if options.consigner:
+        FICHIER_MESURE.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+        print(f"Mesure consignée dans {FICHIER_MESURE} : versez ce fichier dans le dépôt pour que l'API l'affiche.")
 
 
 if __name__ == "__main__":

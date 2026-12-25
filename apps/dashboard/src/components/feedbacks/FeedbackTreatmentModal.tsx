@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import MentionIndicatif from '../common/MentionIndicatif';
 import type { Feedback, StatutTraitement, HistoriqueFeedback, ReponseClient, UserRole, Issue, IssueStatut, Categorie, CriticiteType } from '../../types';
 import { feedbacksApi, issuesApi, agencesApi } from '../../services/api';
 import { AVIS_STATUT_LABELS, GRAVITE_LABELS, LIBELLES, PROBLEME_STATUT_LABELS, RESPONSABLE_CX, ROLE_LABELS, SENTIMENT_LABELS } from '../../utils/vocabulaire';
@@ -645,6 +646,7 @@ export default function FeedbackTreatmentModal({
             {feedback.analyse_ia?.sentiment === 'positif' && <ThumbsUpIcon size={12} color="var(--color-bon-texte)" />}
             {feedback.analyse_ia?.sentiment === 'negatif' && <ThumbsDownIcon size={12} color="var(--color-critique-texte)" />}
             <span>Ton : {feedback.analyse_ia ? (feedback.analyse_ia.sentiment ? SENTIMENT_LABELS[feedback.analyse_ia.sentiment] ?? feedback.analyse_ia.sentiment : 'Non évalué') : libelleAnalyseAbsente(feedback)}</span>
+            {feedback.analyse_ia?.sentiment && <MentionIndicatif />}
           </div>
 
           {/* Criticité : afficher uniquement l'analyse réelle et distinguer une valeur absente. */}

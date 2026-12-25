@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { ThemesSynthese } from '../types';
+import type { FiabiliteIA, ThemesSynthese } from '../types';
 import { creerGestionnaireSession } from './sessionAuto';
 
 // L'adresse de l'API vient TOUJOURS de VITE_API_URL. Sans elle, en développement, '/api/v1' passe par le
@@ -50,7 +50,7 @@ export const authApi = {
   // Démonstration publique (demo.ikanai.bf) : 404 sur une instance normale.
   demo: () => api.get<{ roles: string[] }>('/auth/demo'),
   entrerDemo: (role: 'cx_manager' | 'agency_manager') => api.post('/auth/demo', { role }),
-  updateMe: (data: { nom?: string; prenom?: string; email?: string; delai_alerte_negatif_heures?: number }) =>
+  updateMe: (data: { nom?: string; prenom?: string; email?: string; delai_alerte_negatif_heures?: number; synthese_hebdo_active?: boolean }) =>
     api.patch<import('../types').User>('/auth/me', data),
   changerMotDePasse: (ancienMotDePasse: string, nouveauMotDePasse: string) =>
     api.post('/auth/me/mot-de-passe', {
@@ -351,6 +351,8 @@ export const secteursApi = {
 
 // ── Système (Settings & Permissions) ──────────────────
 export const systemApi = {
+  // IA-08 : fiabilité mesurée de l'analyse du sentiment (« fiable » ou « indicatif »), même réponse pour tous les comptes.
+  fiabiliteIA: () => api.get<FiabiliteIA>('/system/fiabilite-ia'),
   getSettings: () => api.get('/system/settings'),
   updateSettings: (data: object) => api.patch('/system/settings', data),
   getPermissions: () => api.get('/system/permissions'),
