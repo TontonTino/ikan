@@ -361,8 +361,8 @@ export default function AdminUsersContent() {
               />
               <p style={{ margin: '4px 0 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-2)' }}>
                 {editingUser
-                  ? 'Remplace tout de suite le mot de passe actuel. Transmettez-le à la personne : il n’est pas envoyé par e-mail.'
-                  : 'Transmettez ce mot de passe à la personne : il n’est pas envoyé par e-mail.'}
+                  ? 'Remplace tout de suite le mot de passe actuel. Transmettez-le à la personne (il n’est pas envoyé par e-mail) : elle devra en choisir un nouveau à sa prochaine connexion.'
+                  : 'Transmettez ce mot de passe à la personne (il n’est pas envoyé par e-mail) : elle devra en choisir un nouveau à sa première connexion.'}
               </p>
             </div>
 

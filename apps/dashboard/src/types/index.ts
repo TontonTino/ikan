@@ -21,6 +21,8 @@ export interface User {
   agence_nom?: string;
   /** Pertinent uniquement pour role='cx_manager' : délai (1 à 168 h) avant qu'un avis négatif non traité devienne une alerte. */
   delai_alerte_negatif_heures?: number;
+  /** AD-04 : mot de passe défini par un tiers (création, réinitialisation) : seul l'écran de changement est accessible. */
+  doit_changer_mot_de_passe?: boolean;
 }
 
 

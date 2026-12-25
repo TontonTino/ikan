@@ -29,6 +29,9 @@ class UserPublic(BaseModel):
     # devienne une alerte pour ce compte) — présent pour tous les rôles par simplicité de
     # schéma, ignoré/masqué ailleurs.
     delai_alerte_negatif_heures: int = 24
+    # AD-04 : vrai après une création ou une réinitialisation par un autre compte ; le dashboard affiche alors l'écran
+    # « Choisissez votre mot de passe » et rien d'autre.
+    doit_changer_mot_de_passe: bool = False
 
     model_config = {"from_attributes": True}
 

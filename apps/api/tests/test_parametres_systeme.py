@@ -303,3 +303,12 @@ def test_journal_avant_apres_et_aucun_succes_sur_un_refus(ctx):
     assert ligne.details["champs"] == ["mode_ia", "retention_mois"]
     assert ligne.details["avant"] == {"retention_mois": 24, "mode_ia": "deterministique"}
     assert ligne.details["apres"] == {"retention_mois": 12, "mode_ia": "hybride"}
+
+
+def test_modele_configure_signale_sans_jamais_renvoyer_la_cle(ctx, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+    assert lire(ctx)["modele_configure"] is False
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "gsk_cle-secrete-de-test")
+    lu = lire(ctx)
+    assert lu["modele_configure"] is True and "gsk_" not in str(lu)

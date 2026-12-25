@@ -485,6 +485,7 @@ def creer_chef(corps: ChefEntrant, request: Request, user: Utilisateur = Depends
     unite_ids = _unites_racines(db, corps.unite_ids, user.organisation_id)
     chef = Utilisateur(id=uuid.uuid4(), organisation_id=user.organisation_id, nom=corps.nom.strip(), prenom=corps.prenom.strip(),
                        email=email, mot_de_passe_hash=get_password_hash(corps.password), role=UserRole.CHEF_UNITE,
+                       doit_changer_mot_de_passe=True,   # AD-04 : mot de passe connu de la RH → à remplacer à la première connexion
                        created_by_id=user.id, active=True)
     db.add(chef)
     db.flush()

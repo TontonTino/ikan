@@ -16,6 +16,17 @@ const api = axios.create({
   },
 });
 
+// AD-04 : le serveur refuse tout (403, message fixe) à un compte dont le mot de passe a été défini par un tiers ; l'application relit
+// alors le profil (App.tsx) et n'affiche plus que l'écran « Choisissez votre mot de passe ».
+export const EVENEMENT_MOT_DE_PASSE_A_CHANGER = 'ikan:mot-de-passe-a-changer';
+export const MESSAGE_MOT_DE_PASSE_A_CHANGER = 'Choisissez votre nouveau mot de passe pour continuer.';
+api.interceptors.response.use(undefined, (erreur) => {
+  if (erreur?.response?.status === 403 && erreur.response.data?.detail === MESSAGE_MOT_DE_PASSE_A_CHANGER) {
+    window.dispatchEvent(new Event(EVENEMENT_MOT_DE_PASSE_A_CHANGER));
+  }
+  return Promise.reject(erreur);
+});
+
 // Session expirée (401) : prolongation silencieuse puis requête rejouée ; page de connexion seulement si elle échoue.
 api.interceptors.response.use(
   (response) => response,

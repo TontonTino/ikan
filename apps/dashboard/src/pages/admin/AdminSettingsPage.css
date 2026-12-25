@@ -1,0 +1,55 @@
+/* Paramètres système — choix du mode d'analyse (AD-05). Cartes radio : toute la carte est cliquable, l'état choisi se lit
+   sans la couleur seule (bordure épaisse + pastille cochée). */
+.param-modes {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.param-modes legend { padding: 0; margin-bottom: 10px; }
+.param-mode {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: start;
+  align-content: start;
+  padding: 14px 16px;
+  min-height: 44px;
+  border: 1px solid var(--color-trait);
+  border-radius: 16px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.param-mode:hover { border-color: var(--color-text-2); }
+.param-mode--actif {
+  border: 2px solid var(--color-bon-texte);
+  padding: 13px 15px;
+  background: var(--color-bon-fond);
+}
+.param-mode input {
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--color-bon-texte);
+}
+.param-mode input:focus-visible { outline: 2px solid var(--color-bon-texte); outline-offset: 2px; }
+.param-mode__titre { font-weight: var(--weight-semibold); font-size: var(--text-sm); color: var(--color-encre); }
+.param-mode__texte { font-size: var(--text-xs); line-height: 1.5; color: var(--color-text-2); }
+.param-mode__alerte {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  background: var(--color-surveiller-fond);
+  color: var(--color-surveiller-texte);
+}
+@media (max-width: 640px) {
+  .param-modes { grid-template-columns: 1fr; }
+}

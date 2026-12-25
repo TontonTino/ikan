@@ -12,7 +12,7 @@ from app.utils.phone import MESSAGE_TELEPHONE_INVALIDE, normaliser_telephone
 
 
 MESSAGE_CONSENTEMENT_REQUIS = (
-    "Pour être recontacté, vous devez accepter que l'agence utilise votre numéro pour vous répondre."
+    "Pour être recontacté, vous devez accepter que l'agence utilise vos coordonnées pour vous répondre."
 )
 MESSAGE_EMAIL_INVALIDE = "Adresse e-mail invalide."
 _FORMAT_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -36,7 +36,7 @@ class FeedbackCreate(BaseModel):
     contact_telephone: Optional[str] = Field(None, max_length=30)
     contact_email: Optional[str] = Field(None, max_length=254)
     souhaite_etre_rappele: bool = False
-    # Consentement à être recontacté : obligatoire dès qu'un numéro est transmis (voir _exiger_consentement).
+    # Consentement à être recontacté : obligatoire dès qu'un numéro ou un e-mail est transmis (voir _exiger_consentement).
     consentement_contact: bool = False
     # Champ piège : invisible pour une personne, rempli par les robots. Un envoi qui le remplit répond comme un succès
     # mais n'enregistre rien (voir submit_feedback).
@@ -65,7 +65,8 @@ class FeedbackCreate(BaseModel):
 
     @model_validator(mode="after")
     def _exiger_consentement(self):
-        if self.contact_telephone and not self.consentement_contact:
+        # CL-06 / SD-07 : même règle pour un e-mail que pour un numéro — aucune coordonnée conservée sans consentement.
+        if (self.contact_telephone or self.contact_email) and not self.consentement_contact:
             raise ValueError(MESSAGE_CONSENTEMENT_REQUIS)
         return self
 

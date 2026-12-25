@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, get_utilisateur_mot_de_passe_a_changer_tolere
 from app.api.v1.endpoints import auth
 from app.core.security import get_password_hash, verify_password
 from app.db.session import get_db
@@ -54,6 +54,7 @@ def _client(user, db=None):
     app = FastAPI()
     app.include_router(auth.router, prefix="/auth")
     app.dependency_overrides[get_current_active_user] = lambda: user
+    app.dependency_overrides[get_utilisateur_mot_de_passe_a_changer_tolere] = lambda: user   # GET /me et changement de mot de passe (AD-04)
     app.dependency_overrides[get_db] = lambda: (db if db is not None else _FakeDb())
     return TestClient(app)
 

@@ -15,6 +15,9 @@ from app.models.enums import SentimentType, CriticiteType
 from app.services.ai.sentiment import analyser_sentiment
 from app.services.ai.classification_service import compute_criticite, detect_discordance
 from app.services.ai.recommandations import generer_recommandations
+from app.services.ai.sentiment_llm import MODE_HYBRIDE, SCORES, avis_douteux, sentiment_par_modele
+from app.models.analyse_ia import SOURCE_MODELE, SOURCE_REGLES
+from app.services.parametres_systeme import mode_analyse
 from app.services.plan_catalog import FEATURE_DISCORDANCE
 from app.services.plan_service import organisation_a_la_fonctionnalite, organisation_du_feedback
 
@@ -102,6 +105,7 @@ def analyser_feedback(feedback_id: uuid.UUID, db: Session | None = None) -> None
             if sugg and sugg.contenu:
                 texte = sugg.contenu.strip()
 
+        source_sentiment = SOURCE_REGLES
         # 1. Le thème n'est plus deviné par l'IA : c'est la catégorie choisie par le client sur le formulaire.
         # Sans catégorie (facultative depuis le lot 5 : bouton « Autres »), le thème est « autre » — jamais une
         # catégorie inventée.
@@ -125,6 +129,12 @@ def analyser_feedback(feedback_id: uuid.UUID, db: Session | None = None) -> None
                 else "negative" if sent_enum == SentimentType.NEGATIF
                 else "neutral"
             )
+            # Mode « hybride » (AD-05, Paramètres système, relu à chaque analyse) : un avis douteux est relu par le modèle ;
+            # sans réponse exploitable, le résultat des règles est gardé.
+            if mode_analyse(db) == MODE_HYBRIDE and avis_douteux(texte, feedback.note, raw_sentiment, score_sentiment):
+                relu = sentiment_par_modele(texte, feedback.note)
+                if relu is not None:
+                    raw_sentiment, score_sentiment, source_sentiment = relu, SCORES[relu], SOURCE_MODELE
 
         # 3. Détection de discordance & calcul criticité
         raw_criticite = compute_criticite(feedback.note, raw_sentiment, texte)
@@ -156,6 +166,7 @@ def analyser_feedback(feedback_id: uuid.UUID, db: Session | None = None) -> None
             theme_principal=theme,
             discordance_detectee=discordance,
             score_sentiment=score_sentiment,
+            source_sentiment=source_sentiment,
         )
         db.add(analyse)
         db.flush()

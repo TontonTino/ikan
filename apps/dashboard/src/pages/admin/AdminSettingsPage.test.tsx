@@ -11,13 +11,14 @@ const SETTINGS = {
 };
 const rendu = (extra: Partial<ParametresVueProps> = {}) =>
   renderToStaticMarkup(
-    <ParametresVue settings={SETTINGS} nom="IKAN AI" retentionTexte="24" erreurs={{}} saving={false} onNom={() => {}} onRetention={() => {}} onSave={() => {}} {...extra} />,
+    <ParametresVue settings={SETTINGS} nom="IKAN AI" retentionTexte="24" mode="deterministique" erreurs={{}} saving={false} onNom={() => {}}
+      onRetention={() => {}} onMode={() => {}} onSave={() => {}} {...extra} />,
   );
 
 describe('Paramètres système — paramètres sans effet cachés', () => {
-  it('n’affiche ni le seuil par défaut, ni le mode d’analyse, ni les notifications e-mail', () => {
+  it('n’affiche ni le seuil par défaut, ni les notifications e-mail', () => {
     const html = rendu();
-    for (const interdit of ['param-seuil-alerte', 'param-mode-ia', 'Mode d’analyse', 'Seuil d\'alerte par défaut', 'notifications par e-mail', 'type="checkbox"', 'type="range"']) {
+    for (const interdit of ['param-seuil-alerte', 'Seuil d\'alerte par défaut', 'notifications par e-mail', 'type="checkbox"', 'type="range"']) {
       expect(html).not.toContain(interdit);
     }
   });
@@ -30,11 +31,32 @@ describe('Paramètres système — paramètres sans effet cachés', () => {
     expect(html).toContain('De 1 à 120 mois');
   });
 
-  it('n’envoie que les deux paramètres affichés (mise à jour partielle : les autres ne sont jamais touchés)', () => {
-    expect(source).toMatch(/updateSettings\(\{ nom_application: nom\.trim\(\), retention_mois: Number\(retentionTexte\.trim\(\)\) \}\)/);
-    for (const cache of ['seuil_alerte_defaut:', 'mode_ia:', 'notifications_email_actives:']) {
+  it('n’envoie que les trois paramètres affichés (mise à jour partielle : les autres ne sont jamais touchés)', () => {
+    expect(source).toMatch(/updateSettings\(\{ nom_application: nom\.trim\(\), retention_mois: Number\(retentionTexte\.trim\(\)\), mode_ia: mode \}\)/);
+    for (const cache of ['seuil_alerte_defaut:', 'notifications_email_actives:']) {
       expect(source.split('updateSettings(')[1].split(')')[0]).not.toContain(cache);
     }
+  });
+});
+
+describe('Paramètres système — mode d’analyse (AD-05)', () => {
+  it('propose les deux modes, celui en vigueur coché', () => {
+    const html = rendu({ mode: 'hybride' });
+    expect(html).toContain('Mode d’analyse du sentiment');
+    expect(html).toMatch(/checked="" value="hybride"/);
+    expect(html).not.toMatch(/checked="" value="deterministique"/);
+    expect(html).toContain('param-mode--actif');
+  });
+
+  it('prévient quand le mode hybride est choisi sans modèle configuré, et seulement alors', () => {
+    const sansModele = { ...SETTINGS, modele_configure: false };
+    expect(rendu({ settings: sansModele, mode: 'hybride' })).toContain('pas encore configuré');
+    expect(rendu({ settings: sansModele, mode: 'deterministique' })).not.toContain('pas encore configuré');
+    expect(rendu({ settings: { ...SETTINGS, modele_configure: true }, mode: 'hybride' })).not.toContain('pas encore configuré');
+  });
+
+  it('un mode inconnu reçu du serveur est lu comme « Règles »', () => {
+    expect(source).toMatch(/setMode\(s\.mode_ia === 'hybride' \? 'hybride' : 'deterministique'\)/);
   });
 });
 

@@ -13,7 +13,8 @@ import {
   type BornesParametres,
   type ChampParametre,
 } from '../../utils/parametresSysteme';
-import { TagIcon, BarChartIcon, CheckIcon } from '../../components/common/Icons';
+import { TagIcon, BarChartIcon, CheckIcon, LightbulbIcon } from '../../components/common/Icons';
+import './AdminSettingsPage.css';
 
 interface Settings {
   id: string;
@@ -25,10 +26,28 @@ interface Settings {
   date_modification: string;
   valeurs_hors_bornes?: string[];
   bornes?: BornesParametres;
+  modele_configure?: boolean;
 }
 
-// Les paramètres seuil_alerte_defaut, mode_ia et notifications_email_actives restent acceptés et stockés par l'API (aucune donnée
-// supprimée) mais aucun code ne les lit : ils ne sont ni affichés ni envoyés d'ici (voir le README de l'API, « Paramètres système »).
+export type ModeAnalyse = 'deterministique' | 'hybride';
+
+// Les paramètres seuil_alerte_defaut et notifications_email_actives restent acceptés et stockés par l'API (aucune donnée supprimée)
+// mais aucun code ne les lit : ils ne sont ni affichés ni envoyés d'ici (voir le README de l'API, « Paramètres système »). Le mode
+// d'analyse (mode_ia) change réellement le moteur depuis AD-05 : il est affiché et envoyé.
+
+const MODES: { valeur: ModeAnalyse; titre: string; texte: string }[] = [
+  {
+    valeur: 'deterministique',
+    titre: 'Règles',
+    texte: 'Le lexique d’IKAN AI lit chaque avis. Résultat immédiat, et aucun texte ne quitte le serveur.',
+  },
+  {
+    valeur: 'hybride',
+    titre: 'Hybride',
+    texte: 'Les règles d’abord. Les avis douteux (sentiment ambigu, note et texte qui se contredisent) sont relus par un modèle de '
+      + 'langage, téléphones et e‑mails masqués. En cas de panne du modèle, les règles décident.',
+  },
+];
 
 const carte: React.CSSProperties = {
   background: 'var(--color-surface)',
@@ -57,15 +76,17 @@ export interface ParametresVueProps {
   settings: Settings;
   nom: string;
   retentionTexte: string;
+  mode: ModeAnalyse;
   erreurs: ErreursParametres;
   saving: boolean;
   onNom: (v: string) => void;
   onRetention: (v: string) => void;
+  onMode: (v: ModeAnalyse) => void;
   onSave: () => void;
 }
 
 /** Formulaire (vue pure, testable sans réseau). Seuls les paramètres appliqués par la plateforme sont modifiables. */
-export function ParametresVue({ settings, nom, retentionTexte, erreurs, saving, onNom, onRetention, onSave }: ParametresVueProps) {
+export function ParametresVue({ settings, nom, retentionTexte, mode, erreurs, saving, onNom, onRetention, onMode, onSave }: ParametresVueProps) {
   const borneRetention = settings.bornes?.retention_mois;
   const horsBornes = (settings.valeurs_hors_bornes ?? []).includes('retention_mois');
   return (
@@ -139,6 +160,33 @@ export function ParametresVue({ settings, nom, retentionTexte, erreurs, saving, 
         </div>
       </div>
 
+      <div style={carte}>
+        <h2 style={titreCarte}>
+          <LightbulbIcon size={18} color="var(--color-bon-texte)" />
+          <span>Analyse des avis</span>
+        </h2>
+        <fieldset className="param-modes" aria-describedby="param-mode-aide">
+          <legend style={etiquette}>Mode d’analyse du sentiment</legend>
+          {MODES.map((m) => (
+            <label key={m.valeur} className={`param-mode${mode === m.valeur ? ' param-mode--actif' : ''}`}>
+              <input type="radio" name="param-mode-ia" value={m.valeur} checked={mode === m.valeur} onChange={() => onMode(m.valeur)} />
+              <span className="param-mode__titre">{m.titre}</span>
+              <span className="param-mode__texte">{m.texte}</span>
+            </label>
+          ))}
+        </fieldset>
+        {mode === 'hybride' && settings.modele_configure === false && (
+          <p className="param-mode__alerte" role="status">
+            Le modèle n’est pas encore configuré sur le serveur : tant que l’équipe technique n’a pas renseigné sa clé, les règles
+            s’appliquent à tous les avis.
+          </p>
+        )}
+        <p id="param-mode-aide" style={{ ...aide, margin: '10px 0 0' }}>
+          S’applique aux avis reçus après l’enregistrement ; les avis déjà analysés ne changent pas. La note, la criticité et les
+          recommandations sont toujours calculées par les règles.
+        </p>
+      </div>
+
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
         <button onClick={onSave} disabled={saving} className="btn-primary" style={{ padding: '12px 28px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
           <CheckIcon size={16} />
@@ -162,6 +210,7 @@ function AdminSettingsPageContenu() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [nom, setNom] = useState('');
   const [retentionTexte, setRetentionTexte] = useState('');
+  const [mode, setMode] = useState<ModeAnalyse>('deterministique');
   const [erreurs, setErreurs] = useState<ErreursParametres>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -173,6 +222,7 @@ function AdminSettingsPageContenu() {
     setSettings(s);
     setNom(s.nom_application ?? '');
     setRetentionTexte(String(s.retention_mois ?? ''));
+    setMode(s.mode_ia === 'hybride' ? 'hybride' : 'deterministique');
     setErreurs({});
   };
 
@@ -208,7 +258,7 @@ function AdminSettingsPageContenu() {
     setSaving(true);
     try {
       // Mise à jour partielle : seuls les paramètres affichés sont envoyés ; les autres ne sont jamais touchés.
-      const r = await systemApi.updateSettings({ nom_application: nom.trim(), retention_mois: Number(retentionTexte.trim()) });
+      const r = await systemApi.updateSettings({ nom_application: nom.trim(), retention_mois: Number(retentionTexte.trim()), mode_ia: mode });
       appliquer(r.data);
       showToast('Paramètres enregistrés avec succès');
     } catch (err) {
@@ -254,10 +304,12 @@ function AdminSettingsPageContenu() {
         settings={settings}
         nom={nom}
         retentionTexte={retentionTexte}
+        mode={mode}
         erreurs={erreurs}
         saving={saving}
         onNom={setNom}
         onRetention={setRetentionTexte}
+        onMode={setMode}
         onSave={handleSave}
       />
     </>

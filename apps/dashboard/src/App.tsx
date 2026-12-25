@@ -4,11 +4,13 @@ import { useAuthStore } from './stores/authStore';
 import RouteLoadingFallback from './components/ui/RouteLoadingFallback';
 import RoleRoute from './components/layout/RoleRoute';
 import { ROLE_HOME, assertNavCoherence } from './components/layout/navigation';
+import { EVENEMENT_MOT_DE_PASSE_A_CHANGER } from './services/api';
 
 if (import.meta.env.DEV) assertNavCoherence();
 
 // Pages are loaded only when their route is visited.
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const NouveauMotDePassePage = lazy(() => import('./pages/NouveauMotDePassePage'));
 const DashboardLayout = lazy(() => import('./components/layout/DashboardLayout'));
 const DashboardSiegePage = lazy(() => import('./pages/cx/DashboardSiegePage'));
 const DashboardAgencePage = lazy(() => import('./pages/agency/DashboardAgencePage'));
@@ -56,6 +58,8 @@ function FeedbackRedirect() {
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((s) => s.user);
   if (!user) return <Navigate to="/login" replace />;
+  // AD-04 : mot de passe temporaire → rien d'autre que l'écran de changement (le serveur refuse de toute façon le reste).
+  if (user.doit_changer_mot_de_passe) return <NouveauMotDePassePage />;
   return <>{children}</>;
 }
 
@@ -83,6 +87,14 @@ export default function App() {
 
   useEffect(() => {
     fetchMe();
+  }, [fetchMe]);
+
+  // AD-04 : un refus « mot de passe à changer » (compte réinitialisé pendant une session ouverte) relit le profil, ce qui affiche
+  // l'écran de changement.
+  useEffect(() => {
+    const relire = () => { void fetchMe(); };
+    window.addEventListener(EVENEMENT_MOT_DE_PASSE_A_CHANGER, relire);
+    return () => window.removeEventListener(EVENEMENT_MOT_DE_PASSE_A_CHANGER, relire);
   }, [fetchMe]);
 
   return (

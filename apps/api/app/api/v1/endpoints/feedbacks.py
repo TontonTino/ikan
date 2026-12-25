@@ -248,9 +248,9 @@ def submit_feedback(
             db.add(suggestion)
 
         if data.souhaite_etre_rappele or data.contact_email:
-            # Consentement : exigé par FeedbackCreate dès qu'un numéro est transmis. On enregistre qu'il a été donné, quand,
+            # Consentement : exigé par FeedbackCreate dès qu'un numéro ou un e-mail est transmis. On enregistre qu'il a été donné, quand,
             # et la durée de conservation affichée au client (lue ici dans la configuration, jamais reprise du client).
-            consenti = bool(data.contact_telephone and data.consentement_contact)
+            consenti = bool((data.contact_telephone or data.contact_email) and data.consentement_contact)
             contact = DemandeContact(
                 feedback_id=feedback.id,
                 nom=data.contact_nom,

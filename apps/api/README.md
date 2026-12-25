@@ -239,13 +239,23 @@ sont définies une seule fois dans `app/services/parametres_systeme.py` et renvo
 | `retention_mois` | entier de 1 à 120 mois (24 par défaut) | Oui : durée affichée au client dans la case de consentement (`/qr-codes/{code}/validate`, enregistrée avec la demande de recontact) et échéance de la purge des coordonnées (voir « Purge des coordonnées » ; mode simulation par défaut, `PURGE_MODE`). |
 | `nom_application` | texte de 1 à 255 caractères | Non (aucun export ni e-mail ne le reprend) |
 | `seuil_alerte_defaut` | nombre de 0 à 100 | **Non : sans effet** (le seuil se règle agence par agence) |
-| `mode_ia` | `deterministique` ou `hybride` | **Non : sans effet** (l'analyse utilise toujours les règles ; aucun mode « hybride » n'existe) |
+| `mode_ia` | `deterministique` ou `hybride` | Oui, relu à chaque analyse : voir « Mode d'analyse » ci-dessous |
 | `notifications_email_actives` | booléen strict | **Non : sans effet** (le seul e-mail envoyé, l'alerte de quota, ne le consulte pas) |
 
-- **Paramètres sans effet** : `seuil_alerte_defaut`, `mode_ia`, `notifications_email_actives`. Ils restent acceptés et stockés (aucune
+- **Paramètres sans effet** : `seuil_alerte_defaut`, `notifications_email_actives`. Ils restent acceptés et stockés (aucune
   donnée supprimée, la réponse de l'API garde tous ses champs) mais l'écran administrateur ne les affiche plus.
 - **Valeurs historiques hors bornes** : jamais corrigées ni supprimées. `GET /system/settings` les renvoie telles quelles et les liste dans
   `valeurs_hors_bornes` ; la durée montrée aux clients retombe alors sur la valeur par défaut (24 mois) sans rien écrire.
+
+### Mode d'analyse (`mode_ia`)
+
+- `deterministique` (défaut) : le sentiment vient du lexique (`services/ai/sentiment.py`) ; aucun texte ne quitte le serveur.
+- `hybride` : le lexique décide, sauf pour un avis **douteux** (score proche du neutre sur un commentaire d'au moins 12 caractères, ou
+  note et texte qui se contredisent), relu par le modèle Groq `GROQ_MODEL` (`services/ai/sentiment_llm.py`). Texte tronqué à 1 000
+  caractères, téléphones et e-mails masqués, sans nom d'agence ni d'organisation ; une tentative, 8 s au plus ; toute erreur, ou
+  `GROQ_API_KEY` vide, laisse le résultat des règles. La note, la criticité et les recommandations restent calculées par les règles.
+- L'origine du sentiment est enregistrée (`analyses_ia.source_sentiment` : `regle` ou `modele`). `GET /system/settings` indique
+  `modele_configure` (vrai si la clé est présente ; jamais la clé).
 
 ## Routes sans écran
 
@@ -269,4 +279,9 @@ Ces routes fonctionnent et sont testées, mais aucun écran du tableau de bord n
   où la réponse permettrait à un tiers de tester un mot de passe deviné. 422 « Le nouveau mot de passe doit être différent du mot de passe actuel. », comparaison sur le
   hachage existant, après retrait des espaces de début et de fin (comme à la connexion) ; la casse compte. Le
   contrôle suit la vérification de l'ancien mot de passe.
-- Hors périmètre (PR suivantes) : mot de passe temporaire et changement forcé, invalidation des jetons, rotation du refresh token.
+- **Mot de passe temporaire (AD-04)** : un mot de passe défini par un AUTRE compte (création par un administrateur, un CX Manager ou la
+  RH ; réinitialisation via `PATCH /utilisateurs/{id}`) pose `utilisateurs.doit_changer_mot_de_passe`. Tant qu'il est vrai, seules
+  `GET /auth/me` et `POST /auth/me/mot-de-passe` répondent ; tout le reste renvoie 403 « Choisissez votre nouveau mot de passe pour
+  continuer. », sans ligne « Accès refusé » au journal (étape normale, pas une tentative). Le changement personnel lève l'obligation.
+  Les sessions déjà ouvertes du compte sont bloquées de la même façon : elles ne peuvent rien faire sans le mot de passe temporaire.
+- Hors périmètre (PR suivantes) : invalidation des jetons, rotation du refresh token.
