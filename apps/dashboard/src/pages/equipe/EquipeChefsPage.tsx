@@ -149,6 +149,7 @@ export default function EquipeChefsPage() {
               </label>
               <label className="eq-champ eq-champ--large">Mot de passe provisoire
                 <input required type="password" autoComplete="new-password" value={compte.password} onChange={(e) => setCompte({ ...compte, password: e.target.value })} />
+                <span className="eq-champ__aide">Le chef d’unité en choisira un nouveau à sa première connexion.</span>
               </label>
             </>
           )}

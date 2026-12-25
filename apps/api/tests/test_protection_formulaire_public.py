@@ -245,7 +245,7 @@ def test_champs_trop_longs_refuses_sans_rien_creer(ctx, champ, valeur):
 
 def test_limites_exactes_acceptees(ctx):
     r = envoyer(ctx, suggestion="s" * 1000, commentaire="c" * 1000, contact_nom="n" * 100,
-                contact_email="a" * 240 + "@exemple.fr")
+                contact_email="a" * 240 + "@exemple.fr", consentement_contact=True)
     assert r.status_code == 201, r.text
 
 
@@ -254,6 +254,24 @@ def test_email_invalide_refuse(ctx, email):
     r = envoyer(ctx, contact_email=email)
     assert r.status_code == 422 and "e-mail invalide" in r.text
     assert ctx.lignes()["feedbacks"] == 0
+
+
+def test_un_email_sans_consentement_est_refuse_sans_rien_creer(ctx):
+    r = envoyer(ctx, contact_email="jean@exemple.fr")
+    assert r.status_code == 422 and "accepter que l" in r.text   # (l'écho de la saisie est retiré par l'application réelle : erreurs_validation)
+    assert ctx.lignes()["feedbacks"] == 0
+
+
+def test_un_email_avec_consentement_est_enregistre_avec_la_preuve(ctx):
+    from app.models.demande_contact import DemandeContact
+    r = envoyer(ctx, contact_email="jean@exemple.fr", consentement_contact=True)
+    assert r.status_code == 201, r.text
+    db = ctx.Session()
+    try:
+        contact = db.query(DemandeContact).one()
+        assert contact.email == "jean@exemple.fr" and contact.consentement_contact is True and contact.consentement_date is not None
+    finally:
+        db.close()
 
 
 def test_corps_trop_volumineux_refuse_en_413_avant_toute_lecture(ctx):

@@ -61,3 +61,13 @@ def retention_mois_affichee(db: Session, ligne: Optional[SystemSettings] = None)
         ligne = db.query(SystemSettings).first()
     valeur = ligne.retention_mois if ligne is not None else None
     return valeur if retention_valide(valeur) else RETENTION_MOIS_DEFAUT
+
+
+def mode_analyse(db: Session) -> str:
+    """Mode d'analyse en vigueur (AD-05), relu à chaque appel : « deterministique » par défaut, et pour toute valeur hors liste."""
+    try:
+        ligne = db.query(SystemSettings).first()
+    except Exception:   # base indisponible ou table absente : le mode sûr
+        return MODES_IA[0]
+    valeur = getattr(ligne, "mode_ia", None)
+    return valeur if valeur in MODES_IA else MODES_IA[0]

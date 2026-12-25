@@ -152,6 +152,45 @@ for (const largeur of [320, 360, 412]) {
   });
 }
 
+// ─────────────────────────── CL-07 : tout le formulaire, de 360 à 1920 px ───────────────────────────
+// Formulaire entier déplié (catégorie, note, commentaire, recontact « Oui » avec téléphone et consentement), puis écran de remerciement :
+// aucun défilement horizontal, rien hors de l'écran, chaque élément interactif visible offre une zone tactile d'au moins 44 × 44 px.
+// La case à cocher native est invisible et couvre la zone tactile de sa ligne : on mesure la ligne.
+
+function mesurerEcran() {
+  const visibleEl = (e) => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none' && !e.closest('[hidden]'); };
+  const cibles = [...document.querySelectorAll('button, a[href], input:not([type=hidden]):not([type=checkbox]), select, textarea, [role=radio], .consent-row')]
+    .filter(visibleEl)
+    .filter((e) => !(e.tagName === 'INPUT' && e.name === 'website'))   // champ piège, invisible pour une personne
+    .filter((e) => !e.closest('[aria-hidden=true]'));
+  return {
+    nb: cibles.length,
+    defilement: document.documentElement.scrollWidth > innerWidth + 1,
+    horsEcran: cibles.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; })
+      .map((e) => e.id || e.className || e.tagName),
+    petites: cibles.map((e) => { const r = e.getBoundingClientRect(); return { nom: e.id || e.textContent.trim().slice(0, 30) || e.className, w: r.width, h: r.height }; })
+      .filter((c) => c.w < 44 || c.h < 44),
+  };
+}
+
+for (const largeur of [360, 412, 768, 1280, 1920]) {
+  test(`CL-07 — formulaire complet à ${largeur} px : aucun défilement horizontal, rien hors de l'écran, zones tactiles ≥ 44 px`, { skip: SKIP }, async () => {
+    const { page, fermer } = await ouvrir('QR-LONG80', largeur);
+    try {
+      await remplirNote(page);
+      await page.tap('#recontactYes');
+      await page.waitForFunction(() => !document.getElementById('contactTelInput').closest('[hidden]'));
+      await page.type('#contactTelInput', '70 12 34 56');
+      const formulaire = await page.evaluate(mesurerEcran);
+      assert.ok(formulaire.nb >= 12, `trop peu d'éléments mesurés (${formulaire.nb}) : le formulaire n'est pas déplié`);
+      assert.equal(formulaire.defilement, false, 'défilement horizontal sur le formulaire');
+      assert.deepEqual(formulaire.horsEcran, [], 'éléments hors de l\'écran');
+      assert.deepEqual(formulaire.petites, [], 'zones tactiles trop petites');
+    } finally { await fermer(); }
+  });
+}
+
 // ─────────────────────────── saisie conservée ───────────────────────────
 
 test('chemin « Noter » en échec réseau : message, saisie conservée, rechargement hors ligne puis en ligne : tout est restauré sur le formulaire', { skip: SKIP }, async () => {

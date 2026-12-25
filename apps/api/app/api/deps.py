@@ -67,9 +67,25 @@ def get_current_user(
     return user
 
 
+MESSAGE_MOT_DE_PASSE_A_CHANGER = "Choisissez votre nouveau mot de passe pour continuer."
+
+
+def get_utilisateur_mot_de_passe_a_changer_tolere(
+    current_user: Utilisateur = Depends(get_current_user),
+) -> Utilisateur:
+    """Compte actif, même s'il doit encore changer son mot de passe (AD-04).
+
+    Réservé à la lecture du profil (GET /auth/me) et au changement de son propre mot de passe : c'est tout ce qu'un compte au
+    mot de passe défini par un tiers peut faire avant d'en choisir un."""
+    if not current_user.active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Compte désactivé")
+    return current_user
+
+
 def get_current_active_user(
     current_user: Utilisateur = Depends(get_current_user),
     db: Session = Depends(get_db),
+    request: Request = None,
 ) -> Utilisateur:
     """Vérifie que l'utilisateur est actif et que son rattachement est cohérent.
 
@@ -83,6 +99,12 @@ def get_current_active_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Compte désactivé",
         )
+    # AD-04 : mot de passe défini par un tiers (création, réinitialisation) → rien d'autre tant qu'il n'est pas remplacé. Refus attendu
+    # (le dashboard affiche l'écran de changement) : pas de ligne « Accès refusé » dans le journal d'audit ni d'alerte aux admins.
+    if getattr(current_user, "doit_changer_mot_de_passe", False):
+        if request is not None:
+            request.state.refus_attendu = True
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MESSAGE_MOT_DE_PASSE_A_CHANGER)
     if current_user.role == UserRole.AGENCY_MANAGER and current_user.agence_id is not None:
         agence = db.query(Agence).filter(Agence.id == current_user.agence_id).first()
         if agence is None or agence.organisation_id != current_user.organisation_id:

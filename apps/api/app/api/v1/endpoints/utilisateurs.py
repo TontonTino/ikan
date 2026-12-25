@@ -146,7 +146,8 @@ def create_utilisateur(
         role=data.role,
         agence_id=target_agence_id,
         created_by_id=current_user.id,
-        active=True
+        active=True,
+        doit_changer_mot_de_passe=True,   # AD-04 : mot de passe connu de son créateur → à remplacer à la première connexion
     )
     db.add(user)
     # Journal d'audit : même transaction que la création (annulée avec elle si l'e-mail est déjà pris au moment de l'enregistrement).
@@ -236,6 +237,7 @@ def update_utilisateur(
     if "password" in updates and updates["password"]:
         updates["mot_de_passe_hash"] = get_password_hash(updates.pop("password"))
 
+
     # Avant/après des seuls champs non secrets ; un mot de passe modifié n'est jamais écrit (seul le NOM du champ l'est).
     champs_modifies = sorted({"mot_de_passe" if c == "mot_de_passe_hash" else c for c in updates})
     avant = {c: getattr(user, c, None) for c in CHAMPS_COMPTE_JOURNALISES if c in updates}
@@ -243,6 +245,11 @@ def update_utilisateur(
         setattr(user, field, value)
 
     mot_de_passe_change = "mot_de_passe" in champs_modifies
+    if mot_de_passe_change:
+        # AD-04 : mot de passe défini par un tiers → temporaire ; le compte en choisit un nouveau à sa prochaine connexion. L'ancien
+        # est déjà invalide (hachage remplacé) ; le nouveau n'est jamais stocké en clair ni renvoyé. Hors de « updates » : ce n'est pas
+        # un champ modifié par l'administrateur, il ne figure donc pas dans la liste des champs du journal.
+        user.doit_changer_mot_de_passe = True
     # Un changement de mot de passe SEUL n'écrit que la ligne dédiée (pas de doublon « compte.modifie ») ; combiné à d'autres champs, la
     # ligne « modifié » garde la liste complète des champs et la ligne dédiée est ajoutée en plus (action de sécurité à part entière).
     if champs_modifies and champs_modifies != ["mot_de_passe"]:

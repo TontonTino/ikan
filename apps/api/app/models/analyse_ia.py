@@ -13,6 +13,10 @@ from app.db.session import Base
 from app.models.enums import SentimentType, CriticiteType
 
 
+SOURCE_REGLES = "regle"
+SOURCE_MODELE = "modele"
+
+
 class AnalyseIA(Base):
     __tablename__ = "analyses_ia"
 
@@ -30,6 +34,8 @@ class AnalyseIA(Base):
     discordance_detectee: Mapped[bool] = mapped_column(Boolean, default=False)
     # Score de sentiment (0.0 = très négatif, 1.0 = très positif)
     score_sentiment: Mapped[float | None] = mapped_column(nullable=True)
+    # AD-05 : qui a tranché le sentiment — « regle » (lexique) ou « modele » (mode hybride, avis douteux relu par le modèle).
+    source_sentiment: Mapped[str] = mapped_column(String(10), default=SOURCE_REGLES, server_default=SOURCE_REGLES, nullable=False)
     date_analyse: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

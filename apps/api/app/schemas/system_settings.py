@@ -89,5 +89,12 @@ class SystemSettingsResponse(SystemSettingsBase):
     def bornes(self) -> Dict[str, Any]:
         return limites.BORNES
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def modele_configure(self) -> bool:
+        """Vrai si le modèle du mode hybride est utilisable (clé présente côté serveur). Jamais la clé ni son début."""
+        from app.core.config import settings
+        return bool(settings.GROQ_API_KEY)
+
     class Config:
         from_attributes = True

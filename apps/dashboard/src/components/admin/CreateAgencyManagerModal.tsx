@@ -147,6 +147,9 @@ export default function CreateAgencyManagerModal({ onClose, onCreated, manager, 
           <div>
             <label style={labelStyle}>{enEdition ? 'Nouveau mot de passe (laisser vide si inchangé)' : 'Mot de passe initial *'}</label>
             <input type="password" required={!enEdition} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} style={inputStyle} />
+            <p style={{ margin: '6px 0 0', fontSize: 'var(--text-xs)', color: 'var(--color-text-2)', lineHeight: 1.5 }}>
+              Mot de passe temporaire : la personne en choisira un nouveau à sa {enEdition ? 'prochaine' : 'première'} connexion.
+            </p>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={labelStyle}>Agence rattachée</label>

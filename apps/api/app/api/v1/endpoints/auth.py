@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, get_utilisateur_mot_de_passe_a_changer_tolere
 from app.core import demo
 from app.core.config import settings
 from app.core.login_throttle import noter_echec, noter_succes, verifier_avant_connexion
@@ -231,7 +231,7 @@ def refresh_token(
 
 
 @router.get("/me", response_model=UserPublic)
-def get_me(current_user: Utilisateur = Depends(get_current_active_user)):
+def get_me(current_user: Utilisateur = Depends(get_utilisateur_mot_de_passe_a_changer_tolere)):
     """Retourne le profil de l'utilisateur connecté."""
     return UserPublic.model_validate(current_user)
 
@@ -289,7 +289,7 @@ def changer_mot_de_passe(
     data: ChangerMotDePasseRequest,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: Utilisateur = Depends(get_current_active_user),
+    current_user: Utilisateur = Depends(get_utilisateur_mot_de_passe_a_changer_tolere),
 ):
     """Change son propre mot de passe — exige l'ancien mot de passe."""
     demo.refuser_si_compte_demo(current_user)
@@ -306,6 +306,7 @@ def changer_mot_de_passe(
         raise HTTPException(status_code=422, detail=MESSAGE_MOT_DE_PASSE_IDENTIQUE)
 
     current_user.mot_de_passe_hash = get_password_hash(data.nouveau_mot_de_passe)
+    current_user.doit_changer_mot_de_passe = False   # AD-04 : le compte a choisi SON mot de passe, accès complet rétabli
     journal.journaliser(     # même transaction que le changement ; aucune valeur, seulement « changement : oui »
         db, action=journal.COMPTE_MOT_DE_PASSE_MODIFIE, acteur=current_user, cible_type="utilisateur", cible_id=current_user.id,
         cible_libelle=current_user.email, organisation_id=current_user.organisation_id, details={"changement": "oui"}, requete=request,

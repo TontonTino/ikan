@@ -53,6 +53,9 @@ class Utilisateur(Base):
     # Remplace delai_alerte_suggestion_heures (renommage en expand/contract : l'ancienne colonne reste en
     # base, inutilisée, jusqu'à une migration de suppression ultérieure).
     delai_alerte_negatif_heures: Mapped[int] = mapped_column(Integer, default=24, nullable=False)
+    # AD-04 : vrai quand le mot de passe a été DÉFINI PAR UN AUTRE compte (création ou réinitialisation par un administrateur ou un
+    # CX Manager). Tant qu'il est vrai, le compte ne peut que lire son profil et choisir son propre mot de passe (app/api/deps.py).
+    doit_changer_mot_de_passe: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
     # Relations
     organisation: Mapped["Organisation"] = relationship(

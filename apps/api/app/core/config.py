@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # modifier ; `reelle` efface. Défaut : simulation. Passer à `reelle` seulement après avoir lu les bilans de simulation.
     PURGE_MODE: Literal["simulation", "reelle"] = "simulation"
 
+    # Mode d'analyse « hybride » (AD-05, choisi par l'administrateur dans les Paramètres système) : seuls les avis douteux sont relus
+    # par ce modèle (app/services/ai/sentiment_llm.py). Clé vide = le mode hybride retombe sur les règles, sans erreur.
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
+    GROQ_REASONING_EFFORT: str = "low"
+
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     DEBUG: bool = True

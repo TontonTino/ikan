@@ -29,7 +29,7 @@ REV, REV_PRECEDENTE = "033_journal_audit", "032_demande_contact_traitement"
 SUIVANTE = "034_alerte_episodes"             # migration suivante (épisodes d'alerte) : la 033 n'est plus la tête
 PURGE = "035_demande_contact_effacement"     # purge des coordonnées
 EQUIPE = "036_mode_equipe"                    # mode Équipe
-TETE = "037_roles_equipe_direction"          # tête actuelle (rôles RH, chef d'unité, direction)
+TETE = "038_mdp_a_changer_source"          # tête actuelle (mot de passe à changer, source du sentiment)
 TABLES_EQUIPE = ("equipe_actions", "equipe_idees", "equipe_reponses", "equipe_retours", "equipe_unite_agences", "equipe_unite_chefs",
                  "equipe_unites")
 

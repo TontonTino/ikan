@@ -79,6 +79,7 @@
 }
 .eq-formulaire { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
 .eq-formulaire .eq-champ--large { grid-column: 1 / -1; }
+.eq-champ__aide { font-size: var(--text-xs); color: var(--color-text-2); line-height: 1.5; }
 .eq-formulaire__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
 @media (max-width: 600px) { .eq-formulaire { grid-template-columns: minmax(0, 1fr); } }
 .eq-retour { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-trait); font-size: var(--text-sm); }

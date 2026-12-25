@@ -61,7 +61,8 @@ async def _gestionnaire_http(request: Request, exc: StarletteHTTPException):
             # Journal d'audit (visible par l'administrateur, AD-08) : les 403 d'un compte CONNECTÉ seulement. Les 401 (session
             # expirée, visiteur non connecté) restent dans le journal technique : ce serait du bruit sans valeur d'enquête.
             bind = getattr(request.state, "bind_journal", None)
-            if exc.status_code == 403 and evenement["utilisateur_id"] and bind is not None:
+            attendu = getattr(request.state, "refus_attendu", False)   # mot de passe à changer (AD-04) : étape normale, pas une tentative
+            if exc.status_code == 403 and evenement["utilisateur_id"] and bind is not None and not attendu:
                 from app.services.journal_audit import journaliser_acces_refuse
                 journaliser_acces_refuse(acteur_id=evenement["utilisateur_id"], acteur_role=evenement["role"], methode=request.method,
                                          route=evenement["route"], code=403, requete=request, bind=bind)
