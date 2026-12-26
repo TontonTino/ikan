@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { authApi } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import PageHeader from '../components/ui/PageHeader';
-import { CheckCircleIcon, AlertTriangleIcon, KeyIcon, UsersIcon, BellIcon } from '../components/common/Icons';
+import { CheckCircleIcon, AlertTriangleIcon, KeyIcon, UsersIcon, BellIcon, MailIcon } from '../components/common/Icons';
+import './ParametresPage.css';
 import { userFacingError } from '../utils/userFacingError';
 
 function cardStyle(): React.CSSProperties {
@@ -28,6 +29,43 @@ function Bandeau({ type, texte }: { type: 'succes' | 'erreur'; texte: string }) 
     >
       {succes ? <CheckCircleIcon size={16} color="var(--color-bon-texte)" /> : <AlertTriangleIcon size={16} color="var(--color-critique-texte)" />}
       {texte}
+    </div>
+  );
+}
+
+/** Carte « Synthèse hebdomadaire » (IA-07) : interrupteur enregistré dès le changement. Composant pur, testé seul. */
+export function SyntheseHebdoCarte({ reseau, active, enCours, message, onBasculer }: {
+  reseau: boolean;
+  active: boolean;
+  enCours: boolean;
+  message: { type: 'succes' | 'erreur'; texte: string } | null;
+  onBasculer: (active: boolean) => void;
+}) {
+  return (
+    <div style={cardStyle()}>
+      <h3 style={{ margin: '0 0 4px', fontSize: 'var(--text-base)', fontWeight: 'var(--weight-semibold)', color: 'var(--color-encre)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <MailIcon size={18} color="var(--color-bon-texte)" />
+        Synthèse hebdomadaire
+      </h3>
+      <div className="param-bascule">
+        <p id="synthese-aide" className="param-bascule__texte">
+          Chaque lundi à 7 h, un e-mail résume la semaine écoulée {reseau ? 'de tout le réseau' : 'de votre agence'} : nombre d’avis,
+          satisfaction, thèmes les plus cités et points d’attention. Aucun commentaire de client n’y figure.
+        </p>
+        <label className="param-bascule__interrupteur">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={active}
+            disabled={enCours}
+            onChange={(e) => onBasculer(e.target.checked)}
+            aria-describedby="synthese-aide"
+          />
+          <span className="param-bascule__piste" aria-hidden="true"><span className="param-bascule__pastille" /></span>
+          <span className="param-bascule__libelle">{active ? 'Activée' : 'Désactivée'}</span>
+        </label>
+      </div>
+      {message && <Bandeau type={message.type} texte={message.texte} />}
     </div>
   );
 }
@@ -88,6 +126,24 @@ export default function ParametresPage() {
       });
     } finally {
       setDelaiEnCours(false);
+    }
+  };
+
+  // ── Synthèse hebdomadaire (IA-07, chef d'agence et CX Manager) : enregistrée dès le changement ──
+  const recoitSynthese = user?.role === 'agency_manager' || user?.role === 'cx_manager';
+  const [syntheseEnCours, setSyntheseEnCours] = useState(false);
+  const [messageSynthese, setMessageSynthese] = useState<{ type: 'succes' | 'erreur'; texte: string } | null>(null);
+  const basculerSynthese = async (active: boolean) => {
+    setMessageSynthese(null);
+    setSyntheseEnCours(true);
+    try {
+      const res = await authApi.updateMe({ synthese_hebdo_active: active });
+      setUser(res.data);
+      setMessageSynthese({ type: 'succes', texte: active ? 'Vous recevrez la synthèse chaque lundi.' : 'Vous ne recevrez plus la synthèse.' });
+    } catch (err: any) {
+      setMessageSynthese({ type: 'erreur', texte: userFacingError(err, 'Impossible d’enregistrer votre choix. Réessayez.') });
+    } finally {
+      setSyntheseEnCours(false);
     }
   };
 
@@ -202,6 +258,17 @@ export default function ParametresPage() {
             </div>
           </form>
         </div>
+      )}
+
+      {/* ── Synthèse hebdomadaire (IA-07) ── */}
+      {recoitSynthese && (
+        <SyntheseHebdoCarte
+          reseau={user?.role === 'cx_manager'}
+          active={user?.synthese_hebdo_active !== false}
+          enCours={syntheseEnCours}
+          message={messageSynthese}
+          onBasculer={(active) => { void basculerSynthese(active); }}
+        />
       )}
 
       {/* ── Mot de passe ── */}

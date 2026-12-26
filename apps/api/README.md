@@ -180,6 +180,21 @@ Garde-fous : le seed refuse de s'exécuter si `APP_ENV` n'est pas `development` 
 base contient déjà des utilisateurs, des agences ou des organisations sans `--confirmer-ecrasement`. Les comptes de démonstration utilisent le
 mot de passe défini dans `seed.py` (jamais affiché) ; ne les créez jamais sur une base réelle.
 
+## Synthèse hebdomadaire par e-mail (IA-07)
+
+- Tâche planifiée `syntheses_hebdo` : chaque lundi à 7 h (UTC, heure de Ouagadougou), nouvel essai à 10 h pour les envois échoués.
+- Chef d'agence : la synthèse de son agence ; CX Manager : celle du réseau (une ligne par agence, les moins satisfaites d'abord).
+  Comptes actifs dont `utilisateurs.synthese_hebdo_active` est vrai (désactivable dans Paramètres, `PATCH /auth/me`).
+- Contenu : avis reçus, satisfaction (part des notes 4 et 5) et évolution, thèmes, points d'attention. **Aucun texte de client.**
+- Jamais deux envois : `syntheses_hebdo_envois` (unique par destinataire et semaine), réservée avant l'envoi, supprimée en cas
+  d'échec. Code : `app/services/synthese_hebdo.py`. Nécessite l'envoi d'e-mails configuré (`SMTP_*`).
+
+## Fiabilité de l'analyse (IA-08)
+
+`GET /system/fiabilite-ia` (tout compte connecté) renvoie le statut d'affichage du ton détecté : « fiable » seulement si une mesure
+officielle sur au moins 100 vrais avis annotés atteint 75 % ; sinon « indicatif », avec la raison. Voir
+`evaluation/analyse_avis/README.md` (étape 5) et `app/services/ai/fiabilite.py`.
+
 ## Reprise automatique de l'analyse d'un avis (IA-01)
 
 L'analyse (moteur de sentiment local) est lancée à l'enregistrement de l'avis ; si elle échoue, l'avis reste enregistré et visible, sans erreur côté client.

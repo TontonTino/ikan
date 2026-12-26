@@ -55,6 +55,8 @@ class Utilisateur(Base):
     delai_alerte_negatif_heures: Mapped[int] = mapped_column(Integer, default=24, nullable=False)
     # AD-04 : vrai quand le mot de passe a été DÉFINI PAR UN AUTRE compte (création ou réinitialisation par un administrateur ou un
     # CX Manager). Tant qu'il est vrai, le compte ne peut que lire son profil et choisir son propre mot de passe (app/api/deps.py).
+    # IA-07 : synthèse hebdomadaire par e-mail (chef d'agence : son agence ; CX Manager : le réseau). Désactivable depuis son profil.
+    synthese_hebdo_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     doit_changer_mot_de_passe: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
     # Relations

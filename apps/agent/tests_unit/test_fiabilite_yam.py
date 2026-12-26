@@ -307,10 +307,17 @@ def test_chiffre_invente_persistant_est_signale_pas_cache(espion):
     assert res["avertissements"] and res["avertissements"][0].startswith("valeurs_non_verifiees")
 
 
-def test_reponse_vide_leve_une_erreur_recuperable(espion):
+def test_reponse_vide_bascule_en_mode_reduit_au_lieu_d_une_erreur(espion):
+    espion.reponses_llm = [texte("")]
+    res = poser("Y a-t-il des alertes critiques ?")
+    assert res["reponse"].startswith("YAM fonctionne en mode réduit") and "mode_reduit" in res["avertissements"]
+
+
+def test_generer_sans_repli_leve_toujours_l_erreur(espion):
+    from app.agent.qa_service.generation import _generer
     espion.reponses_llm = [texte("")]
     with pytest.raises(LLMEmptyResponseError):
-        poser("Y a-t-il des alertes critiques ?")
+        _generer("s", "u", [], 100)
 
 
 def test_reponse_tronquee_est_marquee_et_signalee(espion):

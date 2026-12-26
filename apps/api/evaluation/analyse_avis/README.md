@@ -97,3 +97,23 @@ python -m evaluation.analyse_avis.evaluer --jeu consensus.csv
 
 Ces fichiers contiennent de vrais textes de clients : ils restent dans l'équipe et ne sont jamais versés dans git (le
 `.gitignore` les refuse).
+
+**5. Consigner la mesure officielle (IA-08).** Quand le consensus porte sur **au moins 100 avis** :
+
+```bash
+python -m evaluation.analyse_avis.evaluer --jeu consensus.csv --source reels --consigner
+```
+
+Le script écrit `mesure_officielle.json` (date, nombre d'avis, exactitudes : des nombres seulement, aucun texte) ; versez CE
+fichier dans le dépôt. L'API le lit (`GET /system/fiabilite-ia`) et le tableau de bord en tient compte.
+
+## Cible de fiabilité (IA-08)
+
+- **Cible fixée par la MOA (décembre 2026)** : au moins **75 %** de sentiments corrects, sur au moins **100 vrais avis** annotés.
+- Tant que cette mesure n'est pas consignée, ou qu'elle est sous la cible, le ton détecté est marqué **« indicatif »** dans le
+  tableau de bord (fiche d'un avis, répartition des tons). Le jeu inventé ci-dessus (89 % au 4 décembre 2026) ne suffit jamais :
+  il a été écrit et étiqueté par une seule source.
+- **Limites connues** : l'ironie (« merci pour l'attente de 2 h ») ; les emojis seuls (non interprétés) ; le mooré, le dioula et le
+  fulfulde au-delà des quelques expressions du lexique ; les avis mitigés ; la criticité, qui dépend d'une définition encore à
+  trancher par l'équipe (voir `RAPPORT.md`). Le mode d'analyse « hybride » (Paramètres système) relit les avis douteux avec un
+  modèle de langage, mais cette évaluation mesure le moteur à règles seul.

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_admin_user, get_current_active_user, get_db
 from app.models.utilisateur import Utilisateur
+from app.services.ai.fiabilite import lire_fiabilite
 from app.models.system_settings import SystemSettings
 from app.services import journal_audit as journal
 from app.schemas.system_settings import SystemSettingsResponse, SystemSettingsUpdate
@@ -57,6 +58,15 @@ def update_system_settings(
     db.commit()
     db.refresh(settings_obj)
     return settings_obj
+
+
+@router.get("/fiabilite-ia")
+def get_fiabilite_ia(_: Utilisateur = Depends(get_current_active_user)) -> Dict[str, Any]:
+    """IA-08 — fiabilité mesurée de l'analyse du sentiment et statut d'affichage (« fiable » ou « indicatif »).
+
+    Lue dans le fichier consigné par l'évaluation (nombres agrégés seulement) : aucune donnée d'organisation, même réponse
+    pour tous les comptes."""
+    return lire_fiabilite().en_dict()
 
 
 @router.get("/permissions", response_model=List[Dict[str, Any]])

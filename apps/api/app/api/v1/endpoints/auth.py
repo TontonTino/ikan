@@ -260,6 +260,12 @@ def update_me(
             detail="Le délai d'alerte des avis négatifs est réservé au CX Manager.",
         )
 
+    if "synthese_hebdo_active" in updates and current_user.role not in (UserRole.AGENCY_MANAGER, UserRole.CX_MANAGER):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La synthèse hebdomadaire est envoyée aux chefs d'agence et aux CX Managers seulement.",
+        )
+
     if updates.get("email"):
         nouvel_email = updates["email"].strip().lower()
         if nouvel_email != current_user.email.lower():

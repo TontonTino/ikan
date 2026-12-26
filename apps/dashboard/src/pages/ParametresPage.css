@@ -1,0 +1,27 @@
+/* Paramètres du compte — interrupteur de la synthèse hebdomadaire (IA-07). La case native reste dans le flux (lecteurs d'écran,
+   clavier) ; la piste et la pastille la doublent visuellement. Zone cliquable ≥ 44 px. */
+.param-bascule { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 4px; }
+.param-bascule__texte { margin: 0; font-size: var(--text-sm); line-height: 1.55; color: var(--color-text-2); max-width: 56ch; }
+.param-bascule__interrupteur {
+  position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; flex-shrink: 0; cursor: pointer;
+}
+.param-bascule__interrupteur input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.param-bascule__interrupteur input:disabled { cursor: progress; }
+.param-bascule__piste {
+  position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--color-trait);
+  transition: background-color 0.18s ease;
+}
+.param-bascule__pastille {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 42, 34, 0.25); transition: transform 0.18s ease;
+}
+.param-bascule__interrupteur input:checked + .param-bascule__piste { background: var(--color-bon-texte); }
+.param-bascule__interrupteur input:checked + .param-bascule__piste .param-bascule__pastille { transform: translateX(18px); }
+.param-bascule__interrupteur input:focus-visible + .param-bascule__piste { box-shadow: var(--focus-ring); }
+.param-bascule__libelle { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-encre); min-width: 8ch; }
+@media (max-width: 560px) {
+  .param-bascule { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .param-bascule__piste, .param-bascule__pastille { transition: none; }
+}

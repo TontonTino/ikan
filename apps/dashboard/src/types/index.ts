@@ -23,6 +23,8 @@ export interface User {
   delai_alerte_negatif_heures?: number;
   /** AD-04 : mot de passe défini par un tiers (création, réinitialisation) : seul l'écran de changement est accessible. */
   doit_changer_mot_de_passe?: boolean;
+  /** IA-07 : reçoit la synthèse hebdomadaire par e-mail (chef d'agence, CX Manager). */
+  synthese_hebdo_active?: boolean;
 }
 
 
@@ -970,4 +972,15 @@ export interface JournalAuditEntree {
   resultat: string;
   details: Record<string, unknown> | null;
   adresse_ip: string | null;
+}
+
+/** IA-08 : fiabilité mesurée de l'analyse du sentiment (GET /system/fiabilite-ia). */
+export interface FiabiliteIA {
+  statut: 'fiable' | 'indicatif';
+  raison: string;
+  cible: number;
+  exactitude_sentiment: number | null;
+  avis: number | null;
+  source: string | null;
+  date: string | null;
 }

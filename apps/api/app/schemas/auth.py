@@ -32,6 +32,8 @@ class UserPublic(BaseModel):
     # AD-04 : vrai après une création ou une réinitialisation par un autre compte ; le dashboard affiche alors l'écran
     # « Choisissez votre mot de passe » et rien d'autre.
     doit_changer_mot_de_passe: bool = False
+    # IA-07 : reçoit la synthèse hebdomadaire par e-mail (chef d'agence, CX Manager).
+    synthese_hebdo_active: bool = True
 
     model_config = {"from_attributes": True}
 
@@ -58,6 +60,15 @@ class UpdateMeRequest(BaseModel):
     email: EmailStr | None = None
     # Réservé au CX Manager (vérifié dans update_me). Bornes : 1 h à 168 h (une semaine).
     delai_alerte_negatif_heures: int | None = Field(default=None, ge=1, le=168)
+    # IA-07 : réservé aux destinataires de la synthèse (chef d'agence, CX Manager), vérifié dans update_me.
+    synthese_hebdo_active: bool | None = None
+
+    @field_validator("synthese_hebdo_active")
+    @classmethod
+    def _choix_non_vide(cls, valeur: bool | None) -> bool | None:
+        if valeur is None:
+            raise ValueError("Choisissez de recevoir ou non la synthèse hebdomadaire.")
+        return valeur
 
     @field_validator("delai_alerte_negatif_heures")
     @classmethod

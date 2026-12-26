@@ -68,6 +68,15 @@ def _alertes_quota() -> tuple[Callable[..., Any], Any]:
     return envoyer_alertes_quota, CronTrigger(hour=4, minute=0)
 
 
+def _syntheses_hebdo() -> tuple[Callable[..., Any], Any]:
+    from apscheduler.triggers.cron import CronTrigger
+
+    from app.services.synthese_hebdo import executer_syntheses_planifiees
+
+    # 7 h : envoi ; 10 h : nouvel essai pour les envois échoués (les envois réussis ne repartent jamais, voir synthese_hebdo.py).
+    return executer_syntheses_planifiees, CronTrigger(day_of_week="mon", hour="7,10", minute=0)
+
+
 def _reprise_analyses_ia() -> tuple[Callable[..., Any], Any]:
     from apscheduler.triggers.interval import IntervalTrigger
 
@@ -87,6 +96,9 @@ TACHES: tuple[TachePlanifiee, ...] = (
         "degradation_paiement_echoue", "dégradation des forfaits en échec de paiement, tous les jours à 3 h (UTC)", _degradation_paiement_echoue
     ),
     TachePlanifiee("alertes_quota", "alertes de quota par e-mail, tous les jours à 4 h (UTC)", _alertes_quota),
+    # IA-07 : synthèse de la semaine écoulée (chef d'agence : son agence ; CX Manager : le réseau).
+    TachePlanifiee("syntheses_hebdo", "synthèses hebdomadaires par e-mail, le lundi à 7 h (UTC), nouvel essai à 10 h",
+                   _syntheses_hebdo, {"replace_existing": True, "max_instances": 1, "coalesce": True}),
     # IA-01 : une seule exécution à la fois ; les passages manqués sont regroupés en un seul.
     TachePlanifiee(
         "reprise_analyses_ia",

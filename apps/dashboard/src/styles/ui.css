@@ -623,3 +623,21 @@
   .ui-onglets { width: 100% !important; flex-wrap: wrap; overflow-x: visible !important; }
   .ui-onglets__item { flex: 1 1 auto; justify-content: center; padding: 8px 10px !important; }
 }
+
+/* IA-08 — mention « indicatif » à côté d'un résultat de l'analyse automatique (components/common/MentionIndicatif.tsx). Discrète,
+   lisible sans couleur (mot écrit), contraste du texte ≥ 4,5:1 sur son fond. */
+.mention-indicatif {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px dashed var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium, 500);
+  line-height: 1.5;
+  color: var(--color-text-2);
+  background: transparent;
+  white-space: nowrap;
+  cursor: help;
+  vertical-align: middle;
+}

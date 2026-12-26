@@ -182,3 +182,25 @@ def test_agency_manager_ne_peut_pas_modifier_le_delai():
     assert r.status_code == 403
     assert user.delai_alerte_negatif_heures == 24
     assert not db.committed
+
+
+@pytest.mark.parametrize("role", [UserRole.AGENCY_MANAGER, UserRole.CX_MANAGER])
+def test_destinataire_de_la_synthese_peut_s_en_desabonner_puis_se_reabonner(role):
+    user = _user(role=role, synthese_hebdo_active=True)
+    client = _client(user, _FakeDb())
+    r = client.patch("/auth/me", json={"synthese_hebdo_active": False})
+    assert r.status_code == 200 and r.json()["synthese_hebdo_active"] is False and user.synthese_hebdo_active is False
+    assert client.patch("/auth/me", json={"synthese_hebdo_active": True}).json()["synthese_hebdo_active"] is True
+
+
+@pytest.mark.parametrize("role", [UserRole.ADMIN, UserRole.RH, UserRole.DIRECTION, UserRole.CHEF_UNITE])
+def test_les_autres_roles_ne_recoivent_pas_la_synthese(role):
+    user = _user(role=role, synthese_hebdo_active=True)
+    db = _FakeDb()
+    r = _client(user, db).patch("/auth/me", json={"synthese_hebdo_active": False})
+    assert r.status_code == 403 and user.synthese_hebdo_active is True and not db.committed
+
+
+def test_choix_de_synthese_vide_refuse():
+    user = _user(role=UserRole.AGENCY_MANAGER, synthese_hebdo_active=True)
+    assert _client(user, _FakeDb()).patch("/auth/me", json={"synthese_hebdo_active": None}).status_code == 422
