@@ -544,7 +544,8 @@ def test_yam_se_presente_sans_llm_ni_donnees(client, orgs, fake_llm):
     assert fake_llm.calls == []
 
 
-def test_erreur_llm_donne_un_message_yam_et_rien_d_autre(client, orgs, monkeypatch):
+def test_erreur_llm_donne_le_mode_reduit_et_rien_d_autre(client, orgs, monkeypatch):
+    """Panne du fournisseur : réponse en mode réduit (chiffres calculés par IKAN AI), jamais le détail de l'erreur."""
     from app.providers import llm_provider
 
     def _boom(*a, **k):
@@ -552,8 +553,9 @@ def test_erreur_llm_donne_un_message_yam_et_rien_d_autre(client, orgs, monkeypat
 
     monkeypatch.setattr(llm_provider, "generate_text", _boom)
     r = client.post("/agent/ask", json={"question": "alertes critiques"}, headers=token_for(orgs.a.cx))
-    assert r.status_code == 502
-    assert r.json()["detail"].startswith("YAM est momentanément indisponible")
+    assert r.status_code == 200
+    assert r.json()["reponse"].startswith("YAM fonctionne en mode réduit")
+    assert "mode_reduit" in (r.json().get("avertissements") or [])
     assert "GROQ" not in r.text
 
 

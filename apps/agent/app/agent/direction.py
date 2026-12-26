@@ -19,7 +19,9 @@ from typing import Any
 import requests
 
 from app.config.settings import settings
+from app.agent import mode_reduit
 from app.providers import llm_provider
+from app.providers.llm_provider import LLMProviderError
 
 logger = logging.getLogger(__name__)
 
@@ -166,17 +168,26 @@ def repondre(question: str, jeton: str) -> dict:
     tableau, croisement = recuperer_faits(jeton)
     fiche = fiche_de_faits(tableau, croisement)
     consigne = f"FICHE DE FAITS\n{fiche}\n\nQUESTION DE LA DIRECTION\n{question.strip()}"
-    texte = str(llm_provider.generate_text(PROMPT_SYSTEME, consigne, max_tokens=MAX_TOKENS)).strip()
+    try:
+        texte = str(llm_provider.generate_text(PROMPT_SYSTEME, consigne, max_tokens=MAX_TOKENS)).strip()
+    except (LLMProviderError, requests.RequestException) as exc:
+        # Indépendance vis-à-vis du fournisseur : la synthèse calculée, présentée comme une réponse en mode réduit.
+        logger.warning("YAM direction : mode réduit, modèle indisponible (%s)", type(exc).__name__)
+        return {"reponse": f"{mode_reduit.ENTETE}\n\n{repli(tableau)}", "controle": "mode_reduit",
+                "mois": tableau.get("mois_courant")}
     inconnus = nombres_inconnus(texte, fiche) if texte else set()
     if texte and inconnus:
         correction = (f"Ta réponse contient des nombres absents de la fiche ({', '.join(sorted(inconnus))}). "
                       "Réécris-la en n'utilisant QUE des nombres présents dans la fiche, écrits à l'identique.")
-        texte = str(llm_provider.generate_text(PROMPT_SYSTEME, "", max_tokens=MAX_TOKENS, messages_history=[
-            {"role": "system", "content": PROMPT_SYSTEME},
-            {"role": "user", "content": consigne},
-            {"role": "assistant", "content": texte},
-            {"role": "user", "content": correction},
-        ])).strip()
+        try:
+            texte = str(llm_provider.generate_text(PROMPT_SYSTEME, "", max_tokens=MAX_TOKENS, messages_history=[
+                {"role": "system", "content": PROMPT_SYSTEME},
+                {"role": "user", "content": consigne},
+                {"role": "assistant", "content": texte},
+                {"role": "user", "content": correction},
+            ])).strip()
+        except (LLMProviderError, requests.RequestException):
+            texte = ""                     # → repli sur la synthèse calculée, ci-dessous
         inconnus = nombres_inconnus(texte, fiche) if texte else set()
     controle = "ok"
     if not texte or inconnus:

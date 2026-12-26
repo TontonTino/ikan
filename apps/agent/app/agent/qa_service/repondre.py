@@ -33,7 +33,9 @@ from app.agent.qa_service.contexte import (
     _resume_agregats,
     _secteur_organisation,
 )
+from app.agent import mode_reduit
 from app.agent.qa_service.generation import (
+    AVERTISSEMENT_MODE_REDUIT,
     _avec_perimetre,
     _calculs_pour,
     _generer,
@@ -290,8 +292,15 @@ def repondre_question(
         )
         reponse_classement, tronquee, avertissements = _generer(
             sys_classement, user_prompt, messages_classement, 600, sources=(donnees, question),
+            repli=lambda: mode_reduit.reponse_sans_modele(intention, donnees),
         )
-        if not donnees["perimetre_restreint_a_une_agence"]:
+        if AVERTISSEMENT_MODE_REDUIT in avertissements:
+            # Mode réduit : texte entièrement écrit par le code ; le verdict calculé vient juste après l'en-tête.
+            if not donnees["perimetre_restreint_a_une_agence"]:
+                verdict = classement.verdict_calcule(donnees, classement.sens_de_la_question(question))
+                reponse_classement = reponse_classement.replace(
+                    mode_reduit.ENTETE, f"{mode_reduit.ENTETE}\n\n{verdict}", 1)
+        elif not donnees["perimetre_restreint_a_une_agence"]:
             # Comparaison affichée (au moins deux agences à volume suffisant) : le verdict vient du classement
             # calculé ; une ligne du modèle qui le contredit est retirée.
             reponse_classement, contredites = classement.retirer_verdicts_contradictoires(reponse_classement, donnees)
@@ -478,7 +487,15 @@ def repondre_question(
         reponse_recommandations, tronquee, avertissements = _generer(
             sys_reco, user_prompt_recommandations, messages_recommandations, 500,
             sources=(donnees, question), justification_requise=True,
+            repli=lambda: mode_reduit.reponse_sans_modele(intention, donnees),
         )
+        if AVERTISSEMENT_MODE_REDUIT in avertissements:
+            # Mode réduit : aucune suggestion sans le modèle (une recommandation exige un raisonnement) ; message seul.
+            return _finaliser_tour(
+                db, conversation, conversation_id_effectif, question, intention,
+                _avec_perimetre(reponse_recommandations, role, noms_agences.get(agence_id) if agence_id else None),
+                donnees, agence_id, jours, tronquee=False, avertissements=avertissements, perimetre_texte=perimetre_txt,
+            )
         # Pied de réponse : volume, période, limites et fonctions disponibles viennent du code, jamais du LLM.
         reponse_recommandations += (
             f"\n\nCes suggestions sont fondées sur {nb_feedbacks} feedback{'s' if nb_feedbacks > 1 else ''} "
@@ -524,6 +541,8 @@ def repondre_question(
     )
     reponse, tronquee, avertissements = _generer(
         sys_base, user_prompt, messages, 600, sources=(donnees, question, {"jours": jours}),
+        # Une relance (« et à Gounghin ? ») ne recharge pas toujours les données : sans elles, message générique.
+        repli=lambda: mode_reduit.reponse_sans_modele(intention if donnees is not None else "", donnees),
     )
 
     reponse = _avec_perimetre(reponse, role, noms_agences.get(agence_id) if agence_id else None)
