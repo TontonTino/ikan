@@ -3,6 +3,7 @@ Endpoints CRUD Organisations — réservés exclusivement au rôle Administrateu
 """
 import uuid
 from uuid import UUID
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -15,10 +16,16 @@ from app.models.changement_plan import ChangementPlan
 from app.models.plan import Plan
 from app.models.utilisateur import Utilisateur
 from app.models.organisation import Organisation
+from app.models.enums import UserRole
+from app.models.journal_audit import JournalAudit
 from app.schemas.organisation import (
     OrganisationCreate, OrganisationUpdate, OrganisationRead, UtilisationOrganisation,
     UpgradeCheckoutRequest, UpgradeCheckoutResponse, ChangementPlanRequest,
+    DemandeForfaitRequest, PaiementManuelCreate, PaiementManuelRead,
 )
+from app.models.paiement_manuel import MOYENS_PAIEMENT, PaiementManuel
+from app.services import facturation_manuelle
+from app.services.email_service import envoyer_email
 from app.services import journal_audit as journal
 from app.services.administrateurs import controler_desactivation_organisation
 from app.services.plan_catalog import STRIPE_PRICE_IDS
@@ -98,6 +105,104 @@ def creer_session_checkout(
         )
 
     return {"checkout_url": session.url}
+
+
+LIBELLES_PLANS_DEMANDES = {"starter": "Starter", "pro": "Pro", "entreprise": "Entreprise"}
+DELAI_ENTRE_DEMANDES = timedelta(hours=1)
+
+
+@router.post("/moi/demande-forfait", status_code=status.HTTP_202_ACCEPTED)
+def demander_forfait(
+    data: DemandeForfaitRequest,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: Utilisateur = Depends(get_cx_manager),
+):
+    """Facturation manuelle : le CX Manager demande un forfait ; l'administrateur de l'organisation (à défaut, tous les
+    administrateurs actifs) est prévenu par e-mail et envoie la facture. Une demande par heure et par organisation au plus."""
+    demo.refuser_en_demo()
+    org = db.get(Organisation, current_user.organisation_id) if current_user.organisation_id else None
+    if org is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Aucune organisation rattachée")
+    depuis = datetime.now(timezone.utc) - DELAI_ENTRE_DEMANDES
+    if db.query(JournalAudit).filter(JournalAudit.action == journal.DEMANDE_FORFAIT, JournalAudit.organisation_id == org.id,
+                                     JournalAudit.date_action >= depuis).first():
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Votre demande a bien été reçue il y a moins d'une heure : l'équipe IKAN AI vous recontacte.")
+    admins = []
+    if org.created_by_id:
+        createur = db.get(Utilisateur, org.created_by_id)
+        if createur is not None and createur.active:
+            admins = [createur]
+    if not admins:
+        admins = db.query(Utilisateur).filter(Utilisateur.role == UserRole.ADMIN, Utilisateur.active.is_(True)).all()
+    libelle = LIBELLES_PLANS_DEMANDES[data.plan_code]
+    paragraphes = [
+        f"{current_user.prenom} {current_user.nom} ({current_user.email}), CX Manager de « {org.nom} », demande le forfait {libelle}.",
+        f"Forfait actuel : {org.plan.nom if org.plan else 'non renseigné'}."
+        + (f" Payé jusqu'au {facturation_manuelle.format_date(org.forfait_paye_jusqu_au)}." if org.forfait_paye_jusqu_au else ""),
+    ]
+    if data.message and data.message.strip():
+        paragraphes.append(f"Message : {data.message.strip()}")
+    paragraphes.append("Envoyez la facture, puis enregistrez le paiement reçu dans IKAN AI (Administration, Facturation).")
+    corps = facturation_manuelle._email(f"Demande de forfait {libelle}", paragraphes)
+    for admin in admins:
+        envoyer_email(admin.email, f"IKAN AI — {org.nom} demande le forfait {libelle}", corps)
+    journal.journaliser(db, action=journal.DEMANDE_FORFAIT, acteur=current_user, cible_type="organisation", cible_id=org.id,
+                        cible_libelle=org.nom, organisation_id=org.id, details={"plan_code": data.plan_code}, requete=request)
+    db.commit()
+    return {"statut": "recue"}
+
+
+def _organisation_de_l_admin(db: Session, org_id: UUID, admin: Utilisateur) -> Organisation:
+    org = db.query(Organisation).filter(
+        Organisation.id == org_id,
+        (Organisation.created_by_id == admin.id) | (Organisation.created_by_id.is_(None)),
+    ).first()
+    if not org:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisation introuvable")
+    return org
+
+
+def _lire_paiement(db: Session, p: PaiementManuel) -> dict:
+    plan = db.get(Plan, p.plan_id)
+    auteur = db.get(Utilisateur, p.saisi_par_id) if p.saisi_par_id else None
+    return {
+        "id": p.id, "plan_id": p.plan_id, "plan_nom": plan.nom if plan else None, "montant_fcfa": p.montant_fcfa, "moyen": p.moyen,
+        "moyen_libelle": MOYENS_PAIEMENT.get(p.moyen, p.moyen), "reference": p.reference, "periode_debut": p.periode_debut,
+        "periode_fin": p.periode_fin, "note": p.note, "saisi_par_email": auteur.email if auteur else None, "cree_le": p.cree_le,
+    }
+
+
+@router.get("/{org_id}/paiements", response_model=List[PaiementManuelRead])
+def lister_paiements(org_id: UUID, db: Session = Depends(get_db), current_user: Utilisateur = Depends(get_admin_user)):
+    """Paiements enregistrés pour une organisation de l'administrateur, du plus récent au plus ancien."""
+    org = _organisation_de_l_admin(db, org_id, current_user)
+    paiements = db.query(PaiementManuel).filter(PaiementManuel.organisation_id == org.id).order_by(
+        PaiementManuel.periode_fin.desc(), PaiementManuel.cree_le.desc()).all()
+    return [_lire_paiement(db, p) for p in paiements]
+
+
+@router.post("/{org_id}/paiements", response_model=PaiementManuelRead, status_code=status.HTTP_201_CREATED)
+def enregistrer_paiement(
+    org_id: UUID,
+    data: PaiementManuelCreate,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: Utilisateur = Depends(get_admin_user),
+):
+    """Enregistre un paiement reçu hors ligne : active son forfait et prolonge l'échéance (jamais ne la raccourcit)."""
+    org = _organisation_de_l_admin(db, org_id, current_user)
+    try:
+        paiement = facturation_manuelle.enregistrer_paiement(
+            db, org, plan_id=data.plan_id, montant_fcfa=data.montant_fcfa, moyen=data.moyen, reference=data.reference,
+            periode_debut=data.periode_debut, periode_fin=data.periode_fin, note=data.note, admin=current_user, requete=request,
+        )
+    except facturation_manuelle.PaiementInvalide as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    db.commit()
+    db.refresh(paiement)
+    return _lire_paiement(db, paiement)
 
 
 @router.get("/", response_model=List[OrganisationRead])

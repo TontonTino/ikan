@@ -177,6 +177,9 @@ export const organisationsApi = {
   update: (id: string, data: object) => api.patch(`/organisations/${id}`, data),
   utilisation: () =>
     api.get<import('../types').UtilisationOrganisation>('/organisations/moi/utilisation'),
+  // Facturation manuelle (pilote) : demande transmise à l'équipe IKAN AI, qui envoie la facture.
+  demanderForfait: (planCode: 'starter' | 'pro' | 'entreprise', message?: string) =>
+    api.post<{ statut: string }>('/organisations/moi/demande-forfait', { plan_code: planCode, ...(message ? { message } : {}) }),
   upgradeCheckout: (planCode: 'starter' | 'pro') =>
     api.post<{ checkout_url: string }>('/organisations/moi/upgrade-checkout', { plan_code: planCode }),
   changerPlan: (id: string, planId: string, raison: string) =>
@@ -191,6 +194,12 @@ export const adminFacturationApi = {
     api.get<import('../types').OrganisationPaiementEchoue[]>('/admin/facturation/paiements-echoues'),
   historique: (organisationId: string) =>
     api.get<import('../types').ChangementPlanHistoriqueItem[]>(`/admin/facturation/historique/${organisationId}`),
+  // Facturation manuelle (pilote) : paiements reçus hors ligne.
+  paiements: (organisationId: string) =>
+    api.get<import('../types').PaiementManuel[]>(`/organisations/${organisationId}/paiements`),
+  enregistrerPaiement: (organisationId: string, data: {
+    plan_id: string; montant_fcfa: number; moyen: string; reference?: string; periode_debut: string; periode_fin: string; note?: string;
+  }) => api.post<import('../types').PaiementManuel>(`/organisations/${organisationId}/paiements`, data),
 };
 
 export interface FiltresJournal {

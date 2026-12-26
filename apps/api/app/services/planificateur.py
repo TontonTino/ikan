@@ -68,6 +68,14 @@ def _alertes_quota() -> tuple[Callable[..., Any], Any]:
     return envoyer_alertes_quota, CronTrigger(hour=4, minute=0)
 
 
+def _echeances_forfaits() -> tuple[Callable[..., Any], Any]:
+    from apscheduler.triggers.cron import CronTrigger
+
+    from app.services.facturation_manuelle import executer_echeances_planifiees
+
+    return executer_echeances_planifiees, CronTrigger(hour=5, minute=0)
+
+
 def _syntheses_hebdo() -> tuple[Callable[..., Any], Any]:
     from apscheduler.triggers.cron import CronTrigger
 
@@ -96,6 +104,9 @@ TACHES: tuple[TachePlanifiee, ...] = (
         "degradation_paiement_echoue", "dégradation des forfaits en échec de paiement, tous les jours à 3 h (UTC)", _degradation_paiement_echoue
     ),
     TachePlanifiee("alertes_quota", "alertes de quota par e-mail, tous les jours à 4 h (UTC)", _alertes_quota),
+    # Facturation manuelle : rappels d'échéance (J-15, J-3) et retour au forfait Gratuit après 7 jours de grâce.
+    TachePlanifiee("echeances_forfaits", "échéances des forfaits payés à la main, tous les jours à 5 h (UTC)", _echeances_forfaits,
+                   {"replace_existing": True, "max_instances": 1, "coalesce": True}),
     # IA-07 : synthèse de la semaine écoulée (chef d'agence : son agence ; CX Manager : le réseau).
     TachePlanifiee("syntheses_hebdo", "synthèses hebdomadaires par e-mail, le lundi à 7 h (UTC), nouvel essai à 10 h",
                    _syntheses_hebdo, {"replace_existing": True, "max_instances": 1, "coalesce": True}),

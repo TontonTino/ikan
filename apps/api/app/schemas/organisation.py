@@ -2,7 +2,7 @@
 Schémas Pydantic pour les organisations (OrganisationCreate, OrganisationUpdate, OrganisationRead).
 """
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
@@ -80,6 +80,8 @@ class OrganisationRead(BaseModel):
     active: bool = True
     created_at: datetime | None = None
     plan: PlanInfo | None = None
+    # Facturation manuelle : dernier jour payé (None : pas d'échéance).
+    forfait_paye_jusqu_au: date | None = None
 
     @model_validator(mode='before')
     @classmethod
@@ -139,6 +141,9 @@ class UtilisationOrganisation(BaseModel):
     agences: QuotaUtilisation
     feedbacks_ce_mois: QuotaUtilisation
     fonctionnalites: List[FonctionnaliteStatut]
+    # Facturation manuelle : dernier jour payé, et si le paiement en ligne est possible (sinon : demande à l'équipe).
+    forfait_paye_jusqu_au: date | None = None
+    paiement_en_ligne: bool = False
 
 
 class UpgradeCheckoutRequest(BaseModel):
@@ -149,6 +154,40 @@ class UpgradeCheckoutRequest(BaseModel):
 class UpgradeCheckoutResponse(BaseModel):
     """URL de redirection vers Stripe Checkout."""
     checkout_url: str
+
+
+class DemandeForfaitRequest(BaseModel):
+    """Demande de changement de forfait envoyée par un CX Manager à l'équipe IKAN AI (facturation manuelle)."""
+    model_config = {"extra": "forbid"}
+    plan_code: Literal["starter", "pro", "entreprise"]
+    message: str | None = Field(default=None, max_length=500)
+
+
+class PaiementManuelCreate(BaseModel):
+    """Paiement reçu hors ligne, enregistré par l'administrateur."""
+    model_config = {"extra": "forbid"}
+    plan_id: uuid.UUID
+    montant_fcfa: int = Field(..., gt=0, le=100_000_000)
+    moyen: Literal["virement", "orange_money", "moov_money", "especes", "cheque", "autre"]
+    reference: str | None = Field(default=None, max_length=100)
+    periode_debut: date
+    periode_fin: date
+    note: str | None = Field(default=None, max_length=500)
+
+
+class PaiementManuelRead(BaseModel):
+    id: uuid.UUID
+    plan_id: uuid.UUID
+    plan_nom: str | None = None
+    montant_fcfa: int
+    moyen: str
+    moyen_libelle: str
+    reference: str | None = None
+    periode_debut: date
+    periode_fin: date
+    note: str | None = None
+    saisi_par_email: str | None = None
+    cree_le: datetime
 
 
 class ChangementPlanRequest(BaseModel):

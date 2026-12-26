@@ -31,7 +31,8 @@ PURGE = "035_demande_contact_effacement"     # purge des coordonnées
 EQUIPE = "036_mode_equipe"                    # mode Équipe
 ROLES = "037_roles_equipe_direction"          # rôles RH, chef d'unité, direction
 MDP = "038_mdp_a_changer_source"            # mot de passe à changer, source du sentiment
-TETE = "039_synthese_hebdo"                 # tête actuelle (synthèse hebdomadaire)
+SYNTHESE = "039_synthese_hebdo"             # synthèse hebdomadaire
+TETE = "040_facturation_manuelle"           # tête actuelle (facturation manuelle)
 TABLES_EQUIPE = ("equipe_actions", "equipe_idees", "equipe_reponses", "equipe_retours", "equipe_unite_agences", "equipe_unite_chefs",
                  "equipe_unites")
 
@@ -62,7 +63,8 @@ def ligne_sql(action="compte.cree", resultat="succes"):
 def test_la_tete_alembic_est_unique_et_la_033_reste_dans_la_chaine():
     scripts = ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini")))
     assert scripts.get_heads() == [TETE]
-    assert scripts.get_revision(TETE).down_revision == MDP
+    assert scripts.get_revision(TETE).down_revision == SYNTHESE
+    assert scripts.get_revision(SYNTHESE).down_revision == MDP
     assert scripts.get_revision(MDP).down_revision == ROLES
     assert scripts.get_revision(ROLES).down_revision == EQUIPE
     assert scripts.get_revision(EQUIPE).down_revision == PURGE
@@ -195,12 +197,13 @@ def test_depuis_la_version_032_la_migration_n_ajoute_que_cette_table(pg):
         colonnes_apres = c.execute(sa.text("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() ORDER BY 1, 2")).all()
         assert c.execute(sa.text("SELECT version_num FROM alembic_version")).scalar() == TETE
     # les tables nouvelles de 033, 034, 036 (mode Équipe) et 039 (envois de la synthèse hebdomadaire), rien d'autre
-    assert sorted(set(apres) - set(avant)) == sorted(["alerte_episodes", "journal_audit", "syntheses_hebdo_envois", *TABLES_EQUIPE])
+    assert sorted(set(apres) - set(avant)) == sorted(["alerte_episodes", "journal_audit", "syntheses_hebdo_envois", "paiements_manuels", *TABLES_EQUIPE])
     # Aucune autre table modifiée, hormis la colonne de la 035 (date d'effacement des coordonnées), le rôle cumulé de la 037 et les deux
     # colonnes de la 038 (mot de passe à changer, origine du sentiment), et l'abonnement à la synthèse de la 039.
-    assert [x for x in colonnes_apres if x[0] not in ("journal_audit", "alerte_episodes", "syntheses_hebdo_envois", *TABLES_EQUIPE)] == sorted(
+    assert [x for x in colonnes_apres if x[0] not in ("journal_audit", "alerte_episodes", "syntheses_hebdo_envois", "paiements_manuels", *TABLES_EQUIPE)] == sorted(
         [*colonnes_avant, ("demandes_contact", "coordonnees_effacees_le"), ("utilisateurs", "role_secondaire"),
-         ("utilisateurs", "doit_changer_mot_de_passe"), ("analyses_ia", "source_sentiment"), ("utilisateurs", "synthese_hebdo_active")])
+         ("utilisateurs", "doit_changer_mot_de_passe"), ("analyses_ia", "source_sentiment"), ("utilisateurs", "synthese_hebdo_active"),
+         ("organisations", "forfait_paye_jusqu_au"), ("organisations", "dernier_rappel_echeance")])
 
 
 def test_la_migration_pose_le_delai_de_verrou_de_5_secondes():

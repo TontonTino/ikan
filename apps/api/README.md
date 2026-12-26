@@ -189,6 +189,22 @@ mot de passe défini dans `seed.py` (jamais affiché) ; ne les créez jamais sur
 - Jamais deux envois : `syntheses_hebdo_envois` (unique par destinataire et semaine), réservée avant l'envoi, supprimée en cas
   d'échec. Code : `app/services/synthese_hebdo.py`. Nécessite l'envoi d'e-mails configuré (`SMTP_*`).
 
+## Facturation manuelle (pilote)
+
+Stripe n'encaisse pas pour une entreprise établie au Burkina Faso : pendant le pilote, l'équipe IKAN AI facture elle-même
+(Orange Money, Moov Money, virement…). Le code Stripe reste en place, inactif sans `STRIPE_SECRET_KEY`.
+
+- **Client (CX Manager)** : `POST /organisations/moi/demande-forfait` (starter, pro, entreprise ; message facultatif) prévient par
+  e-mail l'administrateur de l'organisation (à défaut, tous les administrateurs). Une demande par heure. `GET /organisations/moi/utilisation`
+  indique `forfait_paye_jusqu_au` et `paiement_en_ligne` (faux : le menu propose « Demander » au lieu de « Payer »).
+- **Administrateur** : `POST /organisations/{id}/paiements` enregistre un paiement reçu (montant en FCFA, moyen, référence, période
+  d'un an au plus) ; il active le forfait payé (changements_plan, source `paiement_manuel`) et prolonge `forfait_paye_jusqu_au`
+  sans jamais la raccourcir. `GET /organisations/{id}/paiements` : l'historique. Écran : Administration, Facturation.
+- **Tâche planifiée `echeances_forfaits`** (tous les jours à 5 h UTC) : rappels par e-mail à J-15 et J-3 (CX Managers et
+  administrateur), puis retour au forfait Gratuit 7 jours après la fin (source `echeance`, acteur « systeme »). Aucune donnée
+  supprimée. Sans échéance (NULL : partenariat, forfait attribué à la main) ou abonnement Stripe actif : jamais touchée.
+- Code : `app/services/facturation_manuelle.py`. Journal d'audit : `facturation.paiement_enregistre`, `facturation.demande_forfait`.
+
 ## Fiabilité de l'analyse (IA-08)
 
 `GET /system/fiabilite-ia` (tout compte connecté) renvoie le statut d'affichage du ton détecté : « fiable » seulement si une mesure

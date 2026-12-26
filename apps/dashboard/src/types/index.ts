@@ -45,6 +45,8 @@ export interface Organisation {
   created_at: string;
   date_creation?: string;
   plan?: { code: string; nom: string } | null;
+  /** Facturation manuelle : dernier jour payé (absent : pas d'échéance). */
+  forfait_paye_jusqu_au?: string | null;
 }
 
 // ── Secteurs (GET /secteurs, app/schemas/secteur.py) ────
@@ -686,6 +688,10 @@ export interface UtilisationOrganisation {
   agences: QuotaUtilisation;
   feedbacks_ce_mois: QuotaUtilisation;
   fonctionnalites: FonctionnaliteStatut[];
+  /** Facturation manuelle : dernier jour payé (absent : pas d'échéance). */
+  forfait_paye_jusqu_au?: string | null;
+  /** Faux pendant le pilote : le forfait se demande à l'équipe, qui envoie la facture. */
+  paiement_en_ligne?: boolean;
 }
 
 // ── Supervision Admin de la facturation ───────────────────────────────
@@ -983,4 +989,20 @@ export interface FiabiliteIA {
   avis: number | null;
   source: string | null;
   date: string | null;
+}
+
+/** Facturation manuelle : paiement reçu hors ligne, enregistré par l'administrateur. */
+export interface PaiementManuel {
+  id: string;
+  plan_id: string;
+  plan_nom: string | null;
+  montant_fcfa: number;
+  moyen: 'virement' | 'orange_money' | 'moov_money' | 'especes' | 'cheque' | 'autre';
+  moyen_libelle: string;
+  reference: string | null;
+  periode_debut: string;
+  periode_fin: string;
+  note: string | null;
+  saisi_par_email: string | null;
+  cree_le: string;
 }

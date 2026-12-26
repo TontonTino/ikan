@@ -57,6 +57,10 @@ PURGE_SIMULEE = "donnees.purge_simulee"                                    # mod
 COORDONNEES_EFFACEES = "donnees.coordonnees_effacees"                      # mode réel : un lot de coordonnées effacées
 
 # Purge des textes libres échus (app/services/purge_textes.py) : acteur « système », des nombres seulement.
+# Facturation manuelle (pilote) : paiement enregistré par l'administrateur, demande de changement de forfait par un client.
+PAIEMENT_ENREGISTRE = "facturation.paiement_enregistre"
+DEMANDE_FORFAIT = "facturation.demande_forfait"
+
 TEXTES_PURGE_SIMULEE = "donnees.purge_textes_simulee"
 TEXTES_EFFACES = "donnees.textes_effaces"
 
@@ -69,7 +73,7 @@ CODES_ACTION = (
     COMPTE_SUSPENDU, COMPTE_ADMIN_CREE, COMPTE_MOT_DE_PASSE_REINITIALISE, COMPTE_MOT_DE_PASSE_MODIFIE, AGENCE_CREEE, AGENCE_MODIFIEE, AGENCE_SUPPRIMEE, QR_SUPPRIME, PARAMETRES_MODIFIES,
     REFUS_DERNIER_ADMIN, CONNEXION_ECHOUEE, CONNEXION_LIMITEE, ALERTE_EPISODE_OUVERT, ALERTE_EPISODE_TERMINE,
     ALERTE_EPISODE_PRIS_EN_CHARGE, PURGE_SIMULEE, COORDONNEES_EFFACEES, ACCES_REFUSE, REFUS_REPETES, TEXTES_PURGE_SIMULEE,
-    TEXTES_EFFACES,
+    TEXTES_EFFACES, PAIEMENT_ENREGISTRE, DEMANDE_FORFAIT,
 )
 
 ROLE_ANONYME = "anonyme"

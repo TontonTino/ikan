@@ -149,7 +149,11 @@ def utilisation_organisation(db, organisation_id: uuid.UUID) -> dict:
             f.feature_code for f in db.query(PlanFeature).filter(PlanFeature.plan_id == plan.id).all()
         }
 
+    from app.core.config import settings
+
     return {
+        "forfait_paye_jusqu_au": getattr(org, "forfait_paye_jusqu_au", None),
+        "paiement_en_ligne": bool(settings.STRIPE_SECRET_KEY),
         "plan": {"code": plan.code, "nom": plan.nom} if plan else None,
         "cx_managers": {"actuel": nb_cx, "max": plan.max_cx_managers if plan else None},
         "agences": {"actuel": nb_agences, "max": plan.max_agences if plan else None},

@@ -30,6 +30,8 @@ export const LIBELLES_ACTION: Record<string, string> = {
   'donnees.coordonnees_effacees': 'Coordonnées de clients effacées (durée de conservation écoulée)',
   'donnees.purge_textes_simulee': 'Effacement des textes échus simulé (rien effacé)',
   'donnees.textes_effaces': 'Textes libres effacés (durée de conservation écoulée, chiffres conservés)',
+  'facturation.paiement_enregistre': 'Paiement enregistré (facturation manuelle)',
+  'facturation.demande_forfait': 'Demande de changement de forfait',
   'acces.refuse': 'Accès refusé',
   'securite.refus_repetes': 'Alerte : accès refusés répétés sur un compte',
 };
@@ -61,6 +63,15 @@ export const libelleCible = (code: string | null | undefined): string => (code ?
 export function resumeDetails(details: Record<string, unknown> | null | undefined): string {
   if (details && typeof details.refus === 'number' && typeof details.minutes === 'number') {
     return `${details.refus} refus en ${details.minutes} minutes`;
+  }
+  // Facturation manuelle : montant et période d'un paiement, forfait demandé.
+  if (details && typeof details.montant_fcfa === 'number') {
+    const periode = typeof details.periode_debut === 'string' && typeof details.periode_fin === 'string'
+      ? `, du ${details.periode_debut.split('-').reverse().join('/')} au ${details.periode_fin.split('-').reverse().join('/')}` : '';
+    return `${(details.montant_fcfa as number).toLocaleString('fr-FR')} FCFA${periode}`;
+  }
+  if (details && typeof details.plan_code === 'string') {
+    return `Forfait demandé : ${({ starter: 'Starter', pro: 'Pro', entreprise: 'Entreprise' } as Record<string, string>)[details.plan_code as string] ?? details.plan_code}`;
   }
   // Purge des textes échus (SD-06) : des nombres par catégorie, jamais un texte.
   const CATEGORIES_TEXTES: [string, string][] = [

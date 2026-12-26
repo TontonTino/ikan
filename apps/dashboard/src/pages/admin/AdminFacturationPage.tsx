@@ -17,11 +17,17 @@ import Modal from '../../components/ui/Modal';
 import { AlertTriangleIcon, CheckCircleIcon, ClockIcon } from '../../components/common/Icons';
 import { userFacingError } from '../../utils/userFacingError';
 import { formaterPourcentage } from '../../utils/formatNombre';
+import ModalePaiement from '../../components/admin/ModalePaiement';
+import { aujourdhui, dateLisible, etatEcheance, fcfa } from '../../components/admin/facturationManuelle';
+import '../../components/admin/facturation.css';
+import type { PaiementManuel } from '../../types';
 
 const SOURCE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   stripe: { label: 'Stripe', color: 'var(--color-bon-texte)', bg: 'var(--color-bon-fond)' },
   admin_override: { label: 'Changement manuel (admin)', color: 'var(--color-surveiller-texte)', bg: 'var(--color-surveiller-fond)' },
   auto_downgrade: { label: 'Retour automatique au forfait Gratuit', color: 'var(--color-critique-texte)', bg: 'var(--color-critique-fond)' },
+  paiement_manuel: { label: 'Paiement enregistré', color: 'var(--color-bon-texte)', bg: 'var(--color-bon-fond)' },
+  echeance: { label: 'Échéance non renouvelée', color: 'var(--color-critique-texte)', bg: 'var(--color-critique-fond)' },
 };
 
 function cardStyle(): React.CSSProperties {
@@ -106,7 +112,7 @@ function ModaleChangerForfait({
           }}
         >
           <AlertTriangleIcon size={16} color="var(--color-surveiller-texte)" />
-          <span>Réservé aux cas exceptionnels (ex. partenariat négocié). Ce changement contourne Stripe et est tracé de façon permanente, avec votre nom et la raison saisie.</span>
+          <span>Réservé aux cas exceptionnels (ex. partenariat négocié) : le forfait n’aura pas d’échéance. Pour un forfait payé, utilisez plutôt « Enregistrer un paiement ». Ce changement est tracé de façon permanente, avec votre nom et la raison saisie.</span>
         </div>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontWeight: 'var(--weight-semibold)', fontSize: 'var(--text-sm)', color: 'var(--color-encre)' }}>
@@ -144,13 +150,18 @@ function ModaleChangerForfait({
 // ── Modale : historique des changements de forfait ───────────────────
 function ModaleHistorique({ org, onClose }: { org: Organisation; onClose: () => void }) {
   const [historique, setHistorique] = useState<ChangementPlanHistoriqueItem[] | null>(null);
+  const [paiements, setPaiements] = useState<PaiementManuel[] | null>(null);
   const [erreur, setErreur] = useState('');
   const [rechargement, setRechargement] = useState(0);
 
   useEffect(() => {
     let annule = false;
     setHistorique(null);
+    setPaiements(null);
     setErreur('');
+    adminFacturationApi.paiements(org.id)
+      .then((res) => { if (!annule) setPaiements(Array.isArray(res.data) ? res.data : []); })
+      .catch(() => { if (!annule) setPaiements([]); });
     adminFacturationApi
       .historique(org.id)
       .then((res) => { if (!annule) setHistorique(Array.isArray(res.data) ? res.data : []); })
@@ -163,6 +174,25 @@ function ModaleHistorique({ org, onClose }: { org: Organisation; onClose: () => 
 
   return (
     <Modal open onClose={onClose} size="md" title="Historique du forfait" subtitle={org.nom}>
+      {paiements && paiements.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '18px' }}>
+          <h4 className="t-semi t-sm t-encre" style={{ margin: 0 }}>Paiements enregistrés</h4>
+          {paiements.map((p) => (
+            <div key={p.id} className="paiement-ligne">
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                <span className="t-semi t-sm t-encre">{fcfa(p.montant_fcfa)} · {p.plan_nom}</span>
+                <span className="t-xs t-2">{p.moyen_libelle}{p.reference ? ` · ${p.reference}` : ''}</span>
+              </div>
+              <div className="t-xs t-2" style={{ marginTop: '4px' }}>
+                Du {dateLisible(p.periode_debut)} au {dateLisible(p.periode_fin)}
+                {p.saisi_par_email && ` · enregistré par ${p.saisi_par_email}`}
+              </div>
+              {p.note && <div className="t-xs t-2" style={{ marginTop: '4px' }}>{p.note}</div>}
+            </div>
+          ))}
+          <h4 className="t-semi t-sm t-encre" style={{ margin: '10px 0 0' }}>Changements de forfait</h4>
+        </div>
+      )}
       {erreur ? (
         <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
           <span className="t-critique t-semi t-sm">{erreur}</span>
@@ -217,6 +247,8 @@ function AdminFacturationPageContenu() {
   const [loading, setLoading] = useState(true);
   const [orgPourChangement, setOrgPourChangement] = useState<Organisation | null>(null);
   const [orgPourHistorique, setOrgPourHistorique] = useState<Organisation | null>(null);
+  const [orgPourPaiement, setOrgPourPaiement] = useState<Organisation | null>(null);
+  const jour = aujourdhui();
   const [erreurChargement, setErreurChargement] = useState('');
   const [succes, setSucces] = useState('');
 
@@ -251,7 +283,7 @@ function AdminFacturationPageContenu() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <PageHeader
         title="Facturation"
-        subtitle="Vue d'ensemble des forfaits, paiements en échec et changements manuels — organisations que vous avez créées."
+        subtitle="Forfaits, paiements reçus et échéances des organisations que vous avez créées. Pendant le pilote, la facturation est manuelle : enregistrez chaque paiement reçu, IKAN AI s’occupe des rappels."
       />
 
       {succes && <Alert tone="success" title={succes} onDismiss={() => setSucces('')} />}
@@ -340,7 +372,7 @@ function AdminFacturationPageContenu() {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
           <thead style={{ background: 'var(--color-bg)', borderBottom: '1px solid var(--color-trait)' }}>
             <tr>
-              {['Organisation', 'Forfait actuel', 'Actions'].map((h) => (
+              {['Organisation', 'Forfait actuel', 'Payé jusqu’au', 'Actions'].map((h) => (
                 <th key={h} style={{ textAlign: 'left', padding: '12px 20px', color: 'var(--color-text-2)', fontWeight: 'var(--weight-semibold)', fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                   {h}
                 </th>
@@ -350,7 +382,7 @@ function AdminFacturationPageContenu() {
           <tbody>
             {organisations.length === 0 && (
               <tr>
-                <td colSpan={3} style={{ padding: '24px 20px', color: 'var(--color-text-2)' }}>
+                <td colSpan={4} style={{ padding: '24px 20px', color: 'var(--color-text-2)' }}>
                   {erreurChargement ? 'Liste non chargée.' : 'Aucune organisation pour le moment.'}
                 </td>
               </tr>
@@ -364,9 +396,13 @@ function AdminFacturationPageContenu() {
                   </span>
                 </td>
                 <td style={{ padding: '12px 20px' }}>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  {(() => { const e = etatEcheance(o.forfait_paye_jusqu_au, jour); return <span className={`echeance-badge echeance-badge--${e.ton}`}>{e.texte}</span>; })()}
+                </td>
+                <td style={{ padding: '12px 20px' }}>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {/* Action de ligne : secondaire (le corail est réservé à l'action principale d'un écran, pas répété ligne par ligne). */}
-                    <Button size="sm" variant="secondary" onClick={() => setOrgPourChangement(o)}>Changer le forfait</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setOrgPourPaiement(o)}>Enregistrer un paiement</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setOrgPourChangement(o)}>Changer le forfait</Button>
                     <Button size="sm" variant="ghost" onClick={() => setOrgPourHistorique(o)}>Historique</Button>
                   </div>
                 </td>
@@ -387,6 +423,15 @@ function AdminFacturationPageContenu() {
             setOrgPourChangement(null);
             chargerTout();
           }}
+        />
+      )}
+
+      {orgPourPaiement && vueEnsemble && (
+        <ModalePaiement
+          org={orgPourPaiement}
+          forfaits={vueEnsemble.repartition}
+          onClose={() => setOrgPourPaiement(null)}
+          onSuccess={(message) => { setSucces(message); setOrgPourPaiement(null); chargerTout(); }}
         />
       )}
 
