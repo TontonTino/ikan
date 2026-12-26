@@ -2,9 +2,9 @@
 Modèle Organisation — entité cliente de la plateforme IKAN AI (multi-tenant).
 """
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import String, Text, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import String, Text, Date, DateTime, Boolean, ForeignKey, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -51,6 +51,10 @@ class Organisation(Base):
     )
 
     # Facturation Stripe (mode test tant que STRIPE_SECRET_KEY est une clé sk_test_...).
+    # Facturation manuelle : dernier jour couvert par les paiements enregistrés (NULL = sans échéance : forfait gratuit, ou forfait
+    # attribué hors paiement, par exemple un partenariat). Rappels à J-15 et J-3 ; retour au forfait Gratuit 7 jours après.
+    forfait_paye_jusqu_au: Mapped[date | None] = mapped_column(Date, nullable=True)
+    dernier_rappel_echeance: Mapped[str | None] = mapped_column(String(10), nullable=True)   # « j15 », « j3 », « expire »
     stripe_customer_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     stripe_subscription_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     stripe_subscription_status: Mapped[str | None] = mapped_column(String(50), nullable=True)

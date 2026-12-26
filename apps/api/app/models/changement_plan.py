@@ -15,7 +15,9 @@ from app.db.session import Base
 class ChangementPlan(Base):
     __tablename__ = "changements_plan"
     __table_args__ = (
-        CheckConstraint("source IN ('stripe', 'admin_override', 'auto_downgrade')", name="ck_changements_plan_source"),
+        CheckConstraint(
+            "source IN ('stripe', 'admin_override', 'auto_downgrade', 'paiement_manuel', 'echeance')", name="ck_changements_plan_source"
+        ),
         Index("ix_changements_plan_organisation_id", "organisation_id"),
     )
 

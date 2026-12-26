@@ -1,0 +1,27 @@
+/* Facturation manuelle — modale « Enregistrer un paiement » et badge d'échéance. */
+.paiement-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.paiement-grille__large { grid-column: 1 / -1; }
+.paiement-durees { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.paiement-durees legend { padding: 0; }
+.paiement-duree {
+  min-height: 44px; min-width: 80px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--color-trait);
+  background: var(--color-surface); color: var(--color-encre); font: inherit; font-size: var(--text-sm); cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.paiement-duree:hover { border-color: var(--color-text-2); }
+.paiement-duree:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.paiement-duree--actif { border: 2px solid var(--color-bon-texte); background: var(--color-bon-fond); font-weight: var(--weight-semibold); }
+.paiement-resume {
+  margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--color-bon-fond); color: var(--color-bon-texte);
+  font-size: var(--text-sm); line-height: 1.5; font-weight: var(--weight-semibold);
+}
+.echeance-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 9999px; font-size: var(--text-xs); font-weight: var(--weight-semibold); white-space: nowrap;
+}
+.echeance-badge--neutre { background: var(--color-neutre-fond); color: var(--color-text-2); }
+.echeance-badge--bon { background: var(--color-bon-fond); color: var(--color-bon-texte); }
+.echeance-badge--surveiller { background: var(--color-surveiller-fond); color: var(--color-surveiller-texte); }
+.echeance-badge--critique { background: var(--color-critique-fond); color: var(--color-critique-texte); }
+.paiement-ligne { border: 1px solid var(--color-trait); border-radius: 12px; padding: 10px 12px; }
+@media (max-width: 560px) { .paiement-grille { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .paiement-duree { transition: none; } }

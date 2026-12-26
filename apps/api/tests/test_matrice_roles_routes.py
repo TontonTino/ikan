@@ -124,6 +124,8 @@ MATRICE: dict[tuple[str, str], object] = {
     ("GET", f"{V1}/alertes/episodes"): CA, ("GET", f"{V1}/alertes/episodes/{{episode_id}}"): CA,
     # --- Système, facturation ---
     ("GET", f"{V1}/system/settings"): TOUS, ("PATCH", f"{V1}/system/settings"): AD_, ("GET", f"{V1}/system/permissions"): TOUS,
+    ("POST", f"{V1}/organisations/moi/demande-forfait"): CX_,
+    ("GET", f"{V1}/organisations/{{org_id}}/paiements"): AD_, ("POST", f"{V1}/organisations/{{org_id}}/paiements"): AD_,
     ("GET", f"{V1}/system/fiabilite-ia"): TOUS,
     ("GET", f"{V1}/admin/facturation/vue-ensemble"): AD_, ("GET", f"{V1}/admin/facturation/paiements-echoues"): AD_,
     ("GET", f"{V1}/admin/facturation/historique/{{organisation_id}}"): AD_,

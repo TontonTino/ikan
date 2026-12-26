@@ -1,4 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { dateLisible } from '../admin/facturationManuelle';
+import { userFacingError } from '../../utils/userFacingError';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { organisationsApi } from '../../services/api';
@@ -9,7 +11,8 @@ import { SUPPORT_EMAIL } from '../../utils/contact';
 
 // À confirmer : adresse de support (utils/contact.ts) affichée dans « Obtenir de l'aide » et pour la mise à niveau vers Entreprise (devis).
 
-// Catalogue d'affichage des forfaits payants en libre-service (Stripe Checkout).
+// Catalogue d'affichage des forfaits payants (paiement en ligne Stripe si configuré ; sinon, pendant le pilote, demande à l'équipe
+// IKAN AI, qui envoie la facture : Stripe n'encaisse pas pour une entreprise établie au Burkina Faso).
 // Miroir des limites définies dans apps/api/app/services/plan_catalog.py (PLANS) —
 // à garder synchronisé si les forfaits changent. Le prix n'existe nulle part côté
 // API (seul le Price Stripe le connaît) : il est dupliqué ici uniquement pour
@@ -110,7 +113,9 @@ export default function UserMenu({ user, onLogout, placement = 'entete', collaps
   const [utilisationErreur, setUtilisationErreur] = useState(false);
   const [utilisationOuverte, setUtilisationOuverte] = useState(false);
   const [offresOuvertes, setOffresOuvertes] = useState(false);
-  const [checkoutEnCoursPour, setCheckoutEnCoursPour] = useState<'starter' | 'pro' | null>(null);
+  const [checkoutEnCoursPour, setCheckoutEnCoursPour] = useState<'starter' | 'pro' | 'entreprise' | null>(null);
+  // Facturation manuelle : résultat de la dernière demande de forfait (affiché à la place des offres).
+  const [demande, setDemande] = useState<{ ton: 'succes' | 'erreur'; texte: string } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   const isCX = user?.role === 'cx_manager';
@@ -202,7 +207,26 @@ export default function UserMenu({ user, onLogout, placement = 'entete', collaps
   // en libre-service ET que l'organisation n'est pas déjà en Entreprise.
   const entrepriseProposable = offres.length === 0 && utilisation?.plan?.code !== 'entreprise';
 
+  // Pendant le pilote, pas de paiement en ligne : la demande part à l'équipe IKAN AI, qui envoie la facture.
+  const paiementEnLigne = utilisation?.paiement_en_ligne === true;
+  const demanderForfait = async (planCode: 'starter' | 'pro' | 'entreprise') => {
+    setCheckoutEnCoursPour(planCode);
+    setDemande(null);
+    try {
+      await organisationsApi.demanderForfait(planCode);
+      setDemande({ ton: 'succes', texte: 'Demande envoyée. L’équipe IKAN AI vous contacte avec la facture ; le forfait s’active dès le paiement reçu.' });
+    } catch (err) {
+      setDemande({ ton: 'erreur', texte: userFacingError(err, 'La demande n’a pas pu être envoyée. Réessayez, ou écrivez au support.') });
+    } finally {
+      setCheckoutEnCoursPour(null);
+    }
+  };
+
   const lancerCheckout = async (planCode: 'starter' | 'pro') => {
+    if (!paiementEnLigne) {
+      await demanderForfait(planCode);
+      return;
+    }
     setCheckoutEnCoursPour(planCode);
     try {
       const res = await organisationsApi.upgradeCheckout(planCode);
@@ -334,6 +358,11 @@ export default function UserMenu({ user, onLogout, placement = 'entete', collaps
                 <div style={{ padding: '0 16px 8px' }}>
                   {utilisation ? (
                     <>
+                      {utilisation.forfait_paye_jusqu_au && (
+                        <p style={{ margin: '0 0 10px', fontSize: 'var(--text-xs)', color: 'var(--color-text-2)' }}>
+                          Forfait payé jusqu’au <strong style={{ color: 'var(--color-encre)' }}>{dateLisible(utilisation.forfait_paye_jusqu_au)}</strong>
+                        </p>
+                      )}
                       <QuotaBar label="Agences" quota={utilisation.agences} />
                       <QuotaBar label="Avis reçus ce mois-ci" quota={utilisation.feedbacks_ce_mois} />
                       <QuotaBar label={ROLE_LABELS_PLURIEL.cx_manager} quota={utilisation.cx_managers} />
@@ -422,6 +451,18 @@ export default function UserMenu({ user, onLogout, placement = 'entete', collaps
 
               {offresOuvertes && (
                 <div style={{ padding: '2px 16px 10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {!paiementEnLigne && !demande && (
+                    <p style={{ margin: 0, fontSize: 'var(--text-xs)', color: 'var(--color-text-2)', lineHeight: 1.5 }}>
+                      Choisissez un forfait : l’équipe IKAN AI vous envoie la facture (Orange Money, Moov Money ou virement).
+                    </p>
+                  )}
+                  {demande && (
+                    <p role={demande.ton === 'erreur' ? 'alert' : 'status'} style={{
+                      margin: 0, padding: '8px 10px', borderRadius: '10px', fontSize: 'var(--text-xs)', lineHeight: 1.5,
+                      background: demande.ton === 'succes' ? 'var(--color-bon-fond)' : 'var(--color-critique-fond)',
+                      color: demande.ton === 'succes' ? 'var(--color-bon-texte)' : 'var(--color-critique-texte)',
+                    }}>{demande.texte}</p>
+                  )}
                   {offres.map((code) => {
                     const offre = CATALOGUE_OFFRES[code];
                     const enCours = checkoutEnCoursPour === code;
@@ -453,7 +494,7 @@ export default function UserMenu({ user, onLogout, placement = 'entete', collaps
                             opacity: checkoutEnCoursPour !== null && !enCours ? 0.5 : 1,
                           }}
                         >
-                          {enCours ? 'Redirection…' : `Choisir ${offre.nom}`}
+                          {enCours ? (paiementEnLigne ? 'Redirection…' : 'Envoi…') : paiementEnLigne ? `Choisir ${offre.nom}` : `Demander ${offre.nom}`}
                         </button>
                       </div>
                     );
@@ -462,11 +503,22 @@ export default function UserMenu({ user, onLogout, placement = 'entete', collaps
               )}
             </>
           )}
-          {isCX && entrepriseProposable && (
+          {isCX && entrepriseProposable && (paiementEnLigne ? (
             <a role="menuitem" href={mailtoNiveau} style={{ ...itemStyle, color: 'var(--color-bon-texte)', fontWeight: 'var(--weight-semibold)' }}>
               Passer à Entreprise (devis)
             </a>
-          )}
+          ) : (
+            <>
+              <button role="menuitem" type="button" disabled={checkoutEnCoursPour !== null} onClick={() => { void demanderForfait('entreprise'); }}
+                style={{ ...itemStyle, color: 'var(--color-bon-texte)', fontWeight: 'var(--weight-semibold)' }}>
+                {checkoutEnCoursPour === 'entreprise' ? 'Envoi…' : 'Demander le forfait Entreprise (devis)'}
+              </button>
+              {demande && (
+                <p role={demande.ton === 'erreur' ? 'alert' : 'status'} style={{ margin: '0 16px 8px', fontSize: 'var(--text-xs)', lineHeight: 1.5,
+                  color: demande.ton === 'succes' ? 'var(--color-bon-texte)' : 'var(--color-critique-texte)' }}>{demande.texte}</p>
+              )}
+            </>
+          ))}
 
           <Separator />
 

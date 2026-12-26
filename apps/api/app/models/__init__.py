@@ -34,6 +34,7 @@ from app.models.action_corrective import ActionCorrective
 from app.models.historique_issue import HistoriqueIssue
 from app.models.alerte_quota_envoyee import AlerteQuotaEnvoyee
 from app.models.synthese_hebdo_envoi import SyntheseHebdoEnvoi
+from app.models.paiement_manuel import PaiementManuel
 from app.models.changement_plan import ChangementPlan
 from app.models.stripe_event_traite import StripeEventTraite
 from app.models.equipe import EquipeUnite, EquipeReponse, EquipeIdee, EquipeAction, EquipeRetour
@@ -78,6 +79,7 @@ __all__ = [
     "HistoriqueIssue",
     "AlerteQuotaEnvoyee",
     "SyntheseHebdoEnvoi",
+    "PaiementManuel",
     "ChangementPlan",
     "StripeEventTraite",
 ]
