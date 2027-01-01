@@ -7,7 +7,7 @@ Vrai routeur, vrai JWT, SQLite en mémoire (ou PostgreSQL jetable si TEST_DATABA
  - seuil de 5 réponses, sous-unités comptées dans leur unité, et AUCUNE déduction par soustraction ;
  - isolation entre organisations, et rôles (seul le CX Manager lit les résultats).
 """
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -35,6 +35,10 @@ from tests.base_de_test import creer_moteur_de_test
 from tests.fabriques import forfait_sans_limite
 
 AUJOURD_HUI = date.today()
+# Avis clients datés DANS la semaine du baromètre : le mois « courant » du mode Équipe est celui de la semaine de référence
+# (dates arrondies au lundi, pour l'anonymat). Un avis daté « maintenant » tombait dans le mois suivant les premiers jours
+# d'un mois commencé en milieu de semaine (échec du 1er janvier 2027).
+DANS_LA_SEMAINE = datetime.combine(semaine_de(AUJOURD_HUI), time(12, 0), tzinfo=timezone.utc)
 
 
 # ───────────────────────── Fonctions pures ─────────────────────────
@@ -209,14 +213,14 @@ def test_croisement_avec_les_avis_clients_a_partir_de_5_avis(ctx):
     db = ctx.Session()
     for i in range(4):
         db.add(Feedback(id=uuid4(), qr_code_id=ctx.qr, note=2, commentaire="lent", statut_traitement="nouveau",
-                        date_soumission=datetime.now(timezone.utc)))
+                        date_soumission=DANS_LA_SEMAINE))
     db.commit()
     v = ctx.client.get("/equipe/croisement", headers=H(ctx.ids.dg_a)).json()
     zone = v["unites"][0]
     assert zone["satisfaction"][-1] is None                      # 4 avis : pas assez
     assert zone["employes"]["theme"] == "Outils et systèmes" and zone["employes"]["mentions"] == 6
     db.add(Feedback(id=uuid4(), qr_code_id=ctx.qr, note=4, commentaire="ok", statut_traitement="nouveau",
-                    date_soumission=datetime.now(timezone.utc)))
+                    date_soumission=DANS_LA_SEMAINE))
     db.commit(); db.close()
     zone = ctx.client.get("/equipe/croisement", headers=H(ctx.ids.dg_a)).json()["unites"][0]
     assert zone["satisfaction"][-1] == 2.4
@@ -400,7 +404,7 @@ def test_tableau_de_direction_cinq_blocs_et_synthese(ctx):
     for i in range(6):
         fid = uuid4()
         db.add(Feedback(id=fid, qr_code_id=ctx.qr, note=2, commentaire="trop d'attente", statut_traitement="nouveau",
-                        date_soumission=datetime.now(timezone.utc)))
+                        date_soumission=DANS_LA_SEMAINE))
         db.flush()
         db.add(AnalyseIA(id=uuid4(), feedback_id=fid, sentiment=SentimentType.NEGATIF, criticite=CriticiteType.ELEVEE, theme_principal="attente"))
     db.add(EquipeAction(organisation_id=ctx.org_a, titre="Réparer la caisse", origine="Outils", responsable="DSI", statut="fait"))
