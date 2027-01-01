@@ -114,14 +114,18 @@ for app in "${SERVICES_PYTHON[@]}"; do
       # shellcheck disable=SC2163  # export de la ligne « CLÉ=VALEUR » elle-même, voulu
       while IFS= read -r ligne; do [[ "$ligne" == *=* ]] && export "$ligne"; done < <(systemctl show "$unite" -p Environment --value | tr ' ' '\n')
       fichier_env="$(systemctl show "$unite" -p EnvironmentFiles --value 2>/dev/null | awk '{print $1}' || true)"
-      if [ -n "$fichier_env" ] && [ -r "$fichier_env" ]; then
+      # Le fichier est root:root 600 (installer-serveur.sh) : lu par sudo quand ec2-user ne peut pas le lire. Sans lui, la
+      # migration partirait SANS la configuration de production (échec du 1er janvier 2027, reconstruction du serveur).
+      if [ -n "$fichier_env" ] && sudo test -r "$fichier_env"; then
         while IFS= read -r ligne || [ -n "$ligne" ]; do
           ligne="${ligne%$'\r'}"
           [[ "$ligne" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
           cle="${BASH_REMATCH[2]}"; valeur="${BASH_REMATCH[3]}"
           if [[ "$valeur" =~ ^\"(.*)\"$ ]] || [[ "$valeur" =~ ^\'(.*)\'$ ]]; then valeur="${BASH_REMATCH[1]}"; fi
           export "$cle=$valeur"
-        done < "$fichier_env"
+        done < <(if [ -r "$fichier_env" ]; then cat "$fichier_env"; else sudo cat "$fichier_env"; fi)
+      elif [ -n "$fichier_env" ]; then
+        echec "configuration illisible, même par sudo : $fichier_env (migration non lancée)"
       fi
       "$venv/bin/alembic" upgrade head
     )
