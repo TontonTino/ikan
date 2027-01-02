@@ -1,3 +1,4 @@
+// @ts-ignore — pas de types Node dans ce projet (même convention que styles/contraste.test.ts).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import login from './LoginPage.tsx?raw';
@@ -45,4 +46,13 @@ describe('Connexion — pied de page', () => {
     expect(source).toContain('© {new Date().getFullYear()} IKAN AI');
     expect(source).not.toMatch(/©\s*20\d\d\s+IKAN AI/);
   });
+
+  it.each([['LoginPage', login], ['NouveauMotDePassePage', motDePasse]])(
+    '%s ne nomme pas l’hébergeur et écrit la devise avec des tirets',
+    (_nom, source) => {
+      expect(source).not.toContain('AWS');
+      expect(source).toContain('Collecter — Analyser — Agir');
+      expect(source).not.toContain('Collecter. Analyser. Agir.');
+    },
+  );
 });

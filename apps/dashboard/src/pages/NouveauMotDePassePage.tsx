@@ -55,7 +55,7 @@ export default function NouveauMotDePassePage() {
         <div className="login__logo"><IkanLogo variant="light" size={32} /></div>
         <div className="login__recit">
           <span className="login__trait" aria-hidden="true" />
-          <p className="login__devise">Collecter. Analyser. Agir.</p>
+          <p className="login__devise">Collecter — Analyser — Agir</p>
           <p className="login__promesse">Un mot de passe que vous seul connaissez protège les avis de vos clients.</p>
         </div>
       </aside>

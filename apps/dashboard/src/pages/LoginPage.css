@@ -242,7 +242,7 @@
   .login__recit { align-items: flex-start; max-width: none; }
   .login-brand-scene { display: none; }
   .login__trait { margin-top: 26px; }
-  .login__devise { margin-top: 14px; font-size: clamp(1.4rem, 6.4vw, 1.75rem); text-align: left; }
+  .login__devise { margin-top: 14px; font-size: clamp(1.3rem, 5.9vw, 1.7rem); text-align: left; }
   .login__promesse { margin-top: 8px; max-width: 32ch; font-size: var(--text-sm); text-align: left; }
 
   .login__panneau {

@@ -90,7 +90,7 @@ export default function LoginPage() {
         <div className="login__recit">
           <LoginBrandAnimation />
           <span className="login__trait" aria-hidden="true" />
-          <p className="login__devise">Collecter. Analyser. Agir.</p>
+          <p className="login__devise">Collecter — Analyser — Agir</p>
           <p className="login__promesse">La voix de vos clients, transformée en décisions.</p>
         </div>
       </aside>
@@ -160,7 +160,7 @@ export default function LoginPage() {
 
           <p className="login__confiance">
             <ShieldCheckIcon size={16} />
-            Connexion sécurisée · Données hébergées sur AWS
+            Connexion sécurisée
           </p>
         </div>
 
