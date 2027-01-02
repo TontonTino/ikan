@@ -295,7 +295,10 @@ export default function DashboardLayout() {
 
   return (
 
-    <div ref={shellRef} className={`app-shell${collapsed ? ' app-shell--collapsed' : ''}`}>
+    <div
+      ref={shellRef}
+      className={`app-shell${collapsed ? ' app-shell--collapsed' : ''}${yamOpen ? ' app-shell--yam-ouvert' : ''}`}
+    >
       {/* Voile derrière le tiroir mobile : ferme la sidebar au clic extérieur (mobile/tablette uniquement). */}
       <div
         className={`dashboard-sidebar-overlay${mobileMenuOpen ? ' is-open' : ''}`}

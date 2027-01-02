@@ -27,15 +27,33 @@ describe('panneau YAM : présence', () => {
     expect(html).toContain(`src="${SOURCES_YAM_3D.png}"`);
     expect(html).toContain('alt="YAM"');
     expect(html).toContain('loading="lazy"');
-    expect(html).toMatch(/width="110"[^>]*height="161"|height="161"[^>]*width="110"/);
-    expect(html).toContain('Y a-t-il des alertes critiques ?');
+    expect(html).toMatch(/width="84"[^>]*height="123"|height="123"[^>]*width="84"/);
     expect(html).toContain('Périmètre :');
-    // une seule mention du caractère automatique des réponses dans le panneau (lot 4)
-    expect(html).toContain('Réponses générées automatiquement : vérifiez-les avant d’agir.');
-    expect((html.match(/générées automatiquement/g) || []).length).toBe(1);
     // questions suggérées au vouvoiement
     expect(html).toContain('Faites-moi un résumé de la période');
     expect(html).not.toMatch(/Fais-moi|Donne-moi|Montre-moi/);
+  });
+
+  it('accueil : un seul YAM à l’écran et le bloc est groupé pour être centré', () => {
+    const html = rendre();
+    // l'en-tête garde son avatar ; la bulle de bienvenue n'en remet pas un sous le grand portrait
+    expect((html.match(/class="yam-avatar"/g) || []).length).toBe(1);
+    expect(html).toContain('class="yam-accueil"');
+    expect(html).toContain('yam-row--sans-avatar');
+  });
+
+  it('accueil : les suggestions lient leur signe double au mot qui le précède', () => {
+    const html = rendre();
+    expect(html).toContain('Y a-t-il des alertes critiques\u202f?');
+    expect(html).not.toContain('Y a-t-il des alertes critiques ?');
+  });
+
+  it('une seule mention du caractère automatique des réponses, en une phrase', () => {
+    const html = rendre();
+    expect(html).toContain('Réponses générées par IA, à vérifier avant d’agir.');
+    expect((html.match(/générées par IA/g) || []).length).toBe(1);
+    // la garantie « YAM n’agit pas seul » est dite une fois, dans l’accueil
+    expect(html).toContain('aucune action n’est engagée sans vous');
   });
 
   it('dès qu’il y a un échange, le rendu 3D disparaît (pas de grande image dans une conversation)', () => {
