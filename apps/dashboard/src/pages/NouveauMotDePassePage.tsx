@@ -51,7 +51,7 @@ export default function NouveauMotDePassePage() {
 
   return (
     <div className="login">
-      <aside className="login__marque">
+      <aside className="login__marque login__marque--compact">
         <div className="login__logo"><IkanLogo variant="light" size={32} /></div>
         <div className="login__recit">
           <span className="login__trait" aria-hidden="true" />
@@ -119,7 +119,7 @@ export default function NouveauMotDePassePage() {
           </p>
         </div>
 
-        <p className="login__pied">© 2026 IKAN AI</p>
+        <p className="login__pied">© {new Date().getFullYear()} IKAN AI</p>
       </main>
     </div>
   );

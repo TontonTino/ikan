@@ -224,16 +224,68 @@
 
 .login__pied { margin: var(--space-6) 0 0; font-size: var(--text-sm); color: var(--color-text-2); }
 
-/* ── Tablette et téléphone : la marque devient une fine bande, le formulaire vient tout de suite. ── */
+/* ── Tablette et téléphone ──
+   La marque ne disparaît pas : elle devient un bandeau sombre (logo, devise, promesse), et le formulaire remonte par-dessus
+   en une feuille claire aux angles arrondis. L'écran est ainsi rempli de haut en bas, et la jonction est nette.
+   L'illustration animée est retirée : sur un téléphone, sa hauteur se paie en défilement. */
 @media (max-width: 900px) {
   .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .login__marque { flex-direction: row; justify-content: flex-start; padding: 18px 24px; background: var(--color-encre); }
+  .login__marque {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 28px 24px 46px;            /* 46 en bas : la feuille en recouvre 22, il en reste 24 sous le texte */
+    background: linear-gradient(158deg, #033A36 0%, var(--color-encre) 72%);
+  }
   .login__logo { position: static; }
   .login__marque::after { display: none; }
-  .login__recit { display: none; }
-  .login__panneau { padding: 40px 24px 24px; justify-content: flex-start; }
+  .login__recit { align-items: flex-start; max-width: none; }
+  .login-brand-scene { display: none; }
+  .login__trait { margin-top: 26px; }
+  .login__devise { margin-top: 14px; font-size: clamp(1.4rem, 6.4vw, 1.75rem); text-align: left; }
+  .login__promesse { margin-top: 8px; max-width: 32ch; font-size: var(--text-sm); text-align: left; }
+
+  .login__panneau {
+    position: relative;                 /* au-dessus du bandeau, que la feuille recouvre */
+    z-index: 1;
+    margin-top: -22px;
+    padding: 34px 24px 22px;
+    justify-content: flex-start;
+    border-radius: 22px 22px 0 0;
+    background: var(--color-surface);
+  }
   .login__zone { margin: 0; }
   .login__confiance { text-align: center; }
+  /* Le pied descend au bas de l'écran au lieu de flotter sous le formulaire. */
+  .login__pied { margin-top: auto; padding-top: var(--space-6); }
+}
+
+/* Écran « Choisissez votre mot de passe » : la devise générale cède la place à la phrase propre à l'écran. Sur un téléphone,
+   cette page a trois champs : chaque pixel rendu au formulaire évite un défilement. */
+@media (max-width: 900px) {
+  .login__marque--compact { padding-bottom: 38px; }
+  .login__marque--compact .login__trait,
+  .login__marque--compact .login__devise { display: none; }
+  .login__marque--compact .login__promesse { margin-top: 20px; font-size: var(--text-base); color: rgba(255, 255, 255, 0.82); }
+}
+
+/* Tablette : la feuille est haute et le formulaire étroit. On le centre, sinon le vide du bas paraît un oubli. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .login__marque { padding: 36px 40px 54px; }
+  .login__panneau { padding: 40px 40px 26px; }
+  /* Les deux marges automatiques de la zone se partagent le vide à parts égales : le formulaire est vraiment centré,
+     et le pied reste collé au bas (il n'a plus de marge automatique qui prendrait un tiers de l'espace). */
+  .login__zone { margin: auto 0; }
+  .login__pied { margin-top: var(--space-6); padding-top: 0; }
+}
+
+/* Téléphone court (iPhone SE, écran paysage) : le bandeau se resserre pour que le formulaire reste visible sans défiler. */
+@media (max-width: 900px) and (max-height: 700px) {
+  .login__marque { padding: 20px 24px 40px; }
+  .login__trait { margin-top: 16px; }
+  .login__devise { margin-top: 10px; font-size: 1.3rem; }
+  .login__promesse { display: none; }
+  .login__panneau { padding-top: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

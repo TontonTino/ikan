@@ -164,7 +164,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <p className="login__pied">© 2026 IKAN AI</p>
+        <p className="login__pied">© {new Date().getFullYear()} IKAN AI</p>
       </main>
     </div>
   );
