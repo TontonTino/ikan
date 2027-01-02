@@ -9,6 +9,7 @@ import { MAX_QUESTION_LENGTH, useYamChat } from './useYamChat';
 import { useYamStore } from '../../stores/yamStore';
 import { useAuthStore } from '../../stores/authStore';
 import { PERIODE_JOURS } from '../../services/agent';
+import { ponctuationFrancaise } from '../../utils/ponctuationFrancaise';
 
 export const YAM_PANEL_ID = 'yam-chat-panel';
 
@@ -161,6 +162,8 @@ export default function YamChatPanel({ open, onClose }: Props) {
   };
 
   const canSend = draft.trim().length > 0 && !loading;
+  /** Rien n'a encore été demandé : le panneau n'affiche que l'accueil. */
+  const accueilSeul = messages.length === 0;
 
   return (
     <aside
@@ -204,28 +207,33 @@ export default function YamChatPanel({ open, onClose }: Props) {
 
       {/* Messages */}
       <div className="yam-messages" aria-live="polite" ref={messagesRef}>
-        {YAM_PRESENCE && messages.length === 0 && (
+        {/* Avant la première question, la mascotte et le mot d'accueil forment un seul bloc, centré dans
+            la hauteur libre (marge auto). Un seul YAM à l'écran : le grand portrait tient lieu d'avatar. */}
+        <div className={accueilSeul ? 'yam-accueil' : undefined}>
+        {YAM_PRESENCE && accueilSeul && (
           <div className="yam-hero">
-            <YamPicture3D largeur={110} alt="YAM" />
+            <YamPicture3D largeur={84} alt="YAM" />
           </div>
         )}
-        <div className="yam-row yam-row-assistant">
-          <YamAvatar size={28} />
+        <div className={`yam-row yam-row-assistant${accueilSeul ? ' yam-row--sans-avatar' : ''}`}>
+          {!accueilSeul && <YamAvatar size={28} />}
           <div className="yam-bubble yam-bubble-assistant">
             <p className="yam-paragraph">
               {estDirection ? (
                 <>
                   Bonjour, je suis <strong>YAM</strong>. Posez-moi une question précise sur les chiffres du mois : satisfaction
-                  des clients, moral des équipes, zones, causes citées, actions. Je ne lis que des chiffres agrégés et anonymes.
+                  des clients, moral des équipes, zones, causes citées, actions. Je ne lis que des chiffres agrégés et
+                  anonymes, et je ne fais que suggérer : aucune action n’est engagée sans vous.
                 </>
               ) : (
                 <>
                   Bonjour, je suis <strong>YAM</strong>. Je peux analyser les avis de votre
-                  périmètre : alertes, thèmes, problèmes récurrents, tendances et actions suggérées.
+                  périmètre : alertes, thèmes, problèmes récurrents, tendances et actions suggérées. Je ne fais que
+                  suggérer : aucune action n’est engagée sans vous.
                 </>
               )}
             </p>
-            {messages.length === 0 && (
+            {accueilSeul && (
               <div className="yam-suggestions">
                 {suggestions.map((s) => (
                   <button
@@ -235,12 +243,13 @@ export default function YamChatPanel({ open, onClose }: Props) {
                     onClick={() => send(s)}
                     disabled={loading}
                   >
-                    {s}
+                    {ponctuationFrancaise(s)}
                   </button>
                 ))}
               </div>
             )}
           </div>
+        </div>
         </div>
 
         {messages.map((m) =>
@@ -277,7 +286,7 @@ export default function YamChatPanel({ open, onClose }: Props) {
                     <span className="yam-suggestions-title">Voici des questions que je comprends :</span>
                     {suggestions.map((s) => (
                       <button key={s} type="button" className="yam-chip" onClick={() => send(s)} disabled={loading}>
-                        {s}
+                        {ponctuationFrancaise(s)}
                       </button>
                     ))}
                   </div>
@@ -321,7 +330,7 @@ export default function YamChatPanel({ open, onClose }: Props) {
         </button>
       </form>
       <p className="yam-footnote">
-        Réponses générées automatiquement : vérifiez-les avant d’agir. YAM suggère, il n’exécute aucune action.
+        Réponses générées par IA, à vérifier avant d’agir.
       </p>
     </aside>
   );

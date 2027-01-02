@@ -5,6 +5,7 @@
 
 .app-shell {
   --shell-sidebar: var(--sidebar-width);
+  --shell-yam: 0px;   /* place prise par le panneau YAM ; nulle tant qu'il recouvre la page */
   position: relative;
   display: flex;
   width: 100%;
@@ -80,9 +81,9 @@
   min-width: 0;
   min-height: 100vh;
   margin-left: calc(var(--shell-sidebar) + 2 * var(--layout-gutter));
-  width: calc(100% - var(--shell-sidebar) - 2 * var(--layout-gutter));
-  max-width: calc(100% - var(--shell-sidebar) - 2 * var(--layout-gutter));
-  transition: margin-left var(--duration-slow) var(--ease-standard), width var(--duration-slow) var(--ease-standard), max-width var(--duration-slow) var(--ease-standard);
+  width: calc(100% - var(--shell-sidebar) - 2 * var(--layout-gutter) - var(--shell-yam));
+  max-width: calc(100% - var(--shell-sidebar) - 2 * var(--layout-gutter) - var(--shell-yam));
+  transition: margin-left var(--duration-slow) var(--ease-standard), width var(--duration-slow) var(--ease-enter), max-width var(--duration-slow) var(--ease-enter);
 }
 
 /* Éléments du tiroir mobile, masqués sur desktop */
@@ -143,6 +144,14 @@
   }
 
   .dashboard-content { margin-left: 0; width: 100%; max-width: 100%; }
+}
+
+/* ── Panneau YAM : à partir de 1200 px, il pousse le contenu au lieu de le recouvrir ──
+   À 1200 px il reste 644 px au contenu, de quoi garder ses cartes lisibles (la barre latérale se
+   replie d'elle-même à l'ouverture). En dessous, céder 452 px écraserait la page : le panneau reste
+   posé par-dessus, et se ferme d'un geste. */
+@media (min-width: 1200px) {
+  .app-shell--yam-ouvert { --shell-yam: var(--yam-retrait); }
 }
 
 @media (prefers-reduced-motion: reduce) {

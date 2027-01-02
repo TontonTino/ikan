@@ -194,6 +194,8 @@
   --sidebar-width: 270px;
   --sidebar-width-collapsed: 72px;
   --layout-gutter: var(--space-4);   /* marge autour de la sidebar flottante */
+  --yam-panneau: 420px;     /* largeur du panneau YAM sur grand écran */
+  --yam-retrait: calc(var(--yam-panneau) + 2 * var(--layout-gutter));   /* place qu'il prend au contenu */
   --header-height: 70px;
   --touch-target: 44px;     /* cible tactile minimale WCAG 2.5.5 */
   --control-sm: 32px;
