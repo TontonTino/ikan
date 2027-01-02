@@ -55,4 +55,30 @@ describe('Connexion — pied de page', () => {
       expect(source).not.toContain('Collecter. Analyser. Agir.');
     },
   );
+
+  describe('ordinateur : une seule surface de marque', () => {
+    const bureau = css.match(/@media \(min-width: 901px\) \{.*?\n\}/s)?.[0] ?? '';
+
+    it('le fond de marque passe sur la page entière et la couture disparaît', () => {
+      expect(bureau).toMatch(/\.login \{[^}]*linear-gradient\(160deg, #033A36/s);
+      expect(bureau).toMatch(/\.login__marque \{[^}]*background: none/s);
+      expect(bureau).toContain('.login__marque::after { display: none; }');
+    });
+
+    it('le formulaire devient une carte, le pied la suit', () => {
+      expect(bureau).toMatch(/\.login__zone \{[^}]*background: var\(--color-surface\)/s);
+      expect(bureau).toMatch(/\.login__zone \{[^}]*border-radius: 26px/s);
+      // `0 auto` et non `auto 0` : sans quoi le pied repart au bas de l'écran, loin de la carte
+      expect(bureau).toMatch(/\.login__zone \{[^}]*margin: 0 auto/s);
+      expect(bureau).toMatch(/\.login__pied \{ margin: 16px auto 0/);
+    });
+
+    it('rien de tout cela ne touche le téléphone ni la tablette', () => {
+      // les règles ci-dessus vivent toutes dans le bloc ≥ 901 px, jamais à la racine
+      const racine = css.slice(0, css.indexOf('@media'));
+      expect(racine).not.toContain('border-radius: 26px');
+      expect(racine).toMatch(/\.login \{[^}]*background: var\(--color-surface\)/s);
+      expect(racine).toMatch(/\.login__zone \{[^}]*margin: auto 0/s);
+    });
+  });
 });
